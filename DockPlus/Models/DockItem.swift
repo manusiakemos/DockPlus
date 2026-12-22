@@ -6,7 +6,6 @@ struct DockItem: Identifiable, Equatable, Codable, Sendable {
     let bundlePath: String
     var isPinned: Bool
     var isRunning: Bool
-    var isActive: Bool
     var isLaunching: Bool
     var displayOrder: Int
 
@@ -24,7 +23,6 @@ struct DockItem: Identifiable, Equatable, Codable, Sendable {
         bundlePath: String,
         isPinned: Bool = false,
         isRunning: Bool = false,
-        isActive: Bool = false,
         isLaunching: Bool = false,
         displayOrder: Int = 0
     ) {
@@ -33,7 +31,6 @@ struct DockItem: Identifiable, Equatable, Codable, Sendable {
         self.bundlePath = bundlePath
         self.isPinned = isPinned
         self.isRunning = isRunning
-        self.isActive = isActive
         self.isLaunching = isLaunching
         self.displayOrder = displayOrder
     }
@@ -46,7 +43,6 @@ struct DockItem: Identifiable, Equatable, Codable, Sendable {
         isPinned = try container.decode(Bool.self, forKey: .isPinned)
         displayOrder = try container.decode(Int.self, forKey: .displayOrder)
         isRunning = false
-        isActive = false
         isLaunching = false
     }
 

@@ -1,40 +1,64 @@
 import CoreGraphics
 
-/// Layout maths for one dock panel. Coordinates are AppKit screen coordinates (origin bottom-left).
+/// Layout maths for one dock panel, measured from the native Dock in macOS 26.
+/// Coordinates are AppKit screen coordinates (origin bottom-left).
 nonisolated enum DockGeometry {
-    static let screenMargin: CGFloat = 8
-    static let itemSpacing: CGFloat = 2
-    static let itemPadding: CGFloat = 10
-    static let itemThicknessPadding: CGFloat = 18
-    static let endPadding: CGFloat = 10
-    static let sidePadding: CGFloat = 4
-    static let separatorLength: CGFloat = 13
-    static let minimumIconSize: CGFloat = 16
+    static let screenMargin: CGFloat = 5
+    static let indicatorSize: CGFloat = 4
+    static let indicatorInset: CGFloat = 4
+    /// The range of the native Dock.
+    static let iconSizes: ClosedRange<Double> = 16...128
+
+    /// The length of one item along the dock.
+    static func itemLength(iconSize: CGFloat) -> CGFloat {
+        iconSize + (iconSize < 48 ? 2 : 4)
+    }
+
+    static func thickness(iconSize: CGFloat) -> CGFloat {
+        iconSize + (iconSize < 48 ? 14 : 20)
+    }
+
+    /// The space before the first and after the last item.
+    static func endPadding(iconSize: CGFloat) -> CGFloat {
+        switch iconSize {
+        case ..<32: 6
+        case ..<48: 3
+        default: 8
+        }
+    }
+
+    /// The space a separator takes along the dock.
+    static func separatorLength(iconSize: CGFloat) -> CGFloat {
+        (itemLength(iconSize: iconSize) * 0.45).rounded(.up)
+    }
+
+    /// The length of the separator line across the dock.
+    static func separatorWidth(iconSize: CGFloat) -> CGFloat {
+        thickness(iconSize: iconSize) * 0.75 - 1
+    }
+
+    static func cornerRadius(for size: CGSize, position: DockPosition) -> CGFloat {
+        let thickness = position.isVertical ? size.width : size.height
+        return min(thickness * 0.34, min(size.width, size.height) / 2)
+    }
 
     static func dockLength(iconSize: CGFloat, itemCount: Int, hasSeparator: Bool) -> CGFloat {
-        CGFloat(itemCount) * (iconSize + itemPadding) + fixedLength(itemCount: itemCount, hasSeparator: hasSeparator)
+        CGFloat(itemCount) * itemLength(iconSize: iconSize)
+            + (hasSeparator ? separatorLength(iconSize: iconSize) : 0)
+            + 2 * endPadding(iconSize: iconSize)
     }
 
     /// The preferred icon size, reduced when the dock would not fit in `availableLength`.
     static func fittedIconSize(
         preferred: CGFloat, itemCount: Int, hasSeparator: Bool, availableLength: CGFloat
     ) -> CGFloat {
-        guard itemCount > 0 else { return preferred }
-        let room = availableLength - fixedLength(itemCount: itemCount, hasSeparator: hasSeparator)
-        let largest = (room / CGFloat(itemCount) - itemPadding).rounded(.down)
-        return min(preferred, max(minimumIconSize, largest))
-    }
-
-    private static func fixedLength(itemCount: Int, hasSeparator: Bool) -> CGFloat {
-        let children = itemCount + (hasSeparator ? 1 : 0)
-        return CGFloat(max(children - 1, 0)) * itemSpacing
-            + (hasSeparator ? separatorLength : 0)
-            + 2 * endPadding
-    }
-
-    /// Half the panel's thickness at most, so docks with small icons become a pill.
-    static func cornerRadius(for size: CGSize) -> CGFloat {
-        min(24, min(size.width, size.height) / 2)
+        var size = preferred
+        while size > iconSizes.lowerBound,
+            dockLength(iconSize: size, itemCount: itemCount, hasSeparator: hasSeparator) > availableLength
+        {
+            size -= 1
+        }
+        return size
     }
 
     static func availableLength(in visibleFrame: CGRect, position: DockPosition) -> CGFloat {

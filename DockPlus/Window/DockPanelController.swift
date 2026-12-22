@@ -24,7 +24,7 @@ final class DockPanelController {
     private(set) var isRevealed = true
 
     private let panel: DockPanel
-    private let backdrop = NSVisualEffectView()
+    private let backdrop = makeDockBackdrop()
     private let layout: DockPanelLayout
     private var contentSize: CGSize = .zero
 
@@ -44,10 +44,6 @@ final class DockPanelController {
             defer: false
         )
 
-        backdrop.material = .popover
-        backdrop.state = .active
-        backdrop.blendingMode = .behindWindow
-
         let hosting = NSHostingView(
             rootView: DockContainerView(
                 viewModel: viewModel,
@@ -60,9 +56,7 @@ final class DockPanelController {
             ))
         // The panel follows the size reported by the view, not Auto Layout.
         hosting.sizingOptions = []
-        hosting.frame = backdrop.bounds
-        hosting.autoresizingMask = [.width, .height]
-        backdrop.addSubview(hosting)
+        backdrop.embed(hosting)
         panel.contentView = backdrop
     }
 
@@ -108,7 +102,7 @@ final class DockPanelController {
 
     private func contentSizeDidChange(_ size: CGSize) {
         contentSize = size
-        backdrop.maskImage = .roundedMask(radius: DockGeometry.cornerRadius(for: size))
+        backdrop.cornerRadius = DockGeometry.cornerRadius(for: size, position: position)
         reposition()
         panel.invalidateShadow()
     }
@@ -133,20 +127,5 @@ final class DockPanelController {
         } completionHandler: {
             MainActor.assumeIsolated { completion?() }
         }
-    }
-}
-
-extension NSImage {
-    /// A stretchable mask that also shapes the window shadow, which a layer corner radius does not.
-    fileprivate static func roundedMask(radius: CGFloat) -> NSImage {
-        let side = radius * 2 + 1
-        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        image.resizingMode = .stretch
-        return image
     }
 }

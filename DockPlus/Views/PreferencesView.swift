@@ -72,15 +72,23 @@ struct PreferencesView: View {
     }
 
     private var appearance: some View {
-        Card(title: "Appearance") {
+        let matchesDock = preferencesManager.customIconSize == nil
+        return Card(title: "Appearance") {
+            SettingToggle(
+                title: "Match the Dock",
+                detail: "Use the icon size from System Settings",
+                isOn: Binding(
+                    get: { matchesDock },
+                    set: { preferencesManager.setCustomIconSize($0 ? nil : preferencesManager.iconSize) }
+                )
+            )
             SettingRow(title: "Icon size") {
                 Slider(
                     value: Binding(
                         get: { preferencesManager.iconSize },
-                        set: { preferencesManager.setIconSize($0) }
+                        set: { preferencesManager.setCustomIconSize($0.rounded()) }
                     ),
-                    in: 24...64,
-                    step: 4
+                    in: DockGeometry.iconSizes
                 ) {
                     Text("Icon size")
                 }
@@ -93,6 +101,8 @@ struct PreferencesView: View {
                     .foregroundStyle(Theme.onSurfaceVariant)
                     .frame(width: 40, alignment: .trailing)
             }
+            .disabled(matchesDock)
+            .opacity(matchesDock ? 0.5 : 1)
         }
     }
 
