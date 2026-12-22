@@ -8,7 +8,7 @@ struct DockContainerView: View {
     let onSizeChange: (CGSize) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var isVertical: Bool { preferencesManager.dockPosition.isVertical }
+    private var isVertical: Bool { layout.position.isVertical }
 
     var body: some View {
         let pinnedItems = viewModel.pinnedItems
@@ -62,7 +62,7 @@ struct DockContainerView: View {
             ForEach(pinned) { item in
                 DockItemView(
                     item: item, icon: viewModel.icon(for: item),
-                    iconSize: iconSize, isVertical: isVertical
+                    iconSize: iconSize, position: layout.position
                 ) {
                     viewModel.activateApp(item)
                 }
@@ -88,7 +88,7 @@ struct DockContainerView: View {
             ForEach(running) { item in
                 DockItemView(
                     item: item, icon: viewModel.icon(for: item),
-                    iconSize: iconSize, isVertical: isVertical
+                    iconSize: iconSize, position: layout.position
                 ) {
                     viewModel.activateApp(item)
                 }

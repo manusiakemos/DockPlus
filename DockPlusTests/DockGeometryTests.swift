@@ -24,25 +24,40 @@ struct DockGeometryTests {
 
     @Test func panelIsCentredOnItsOwnScreen() {
         let vertical = DockGeometry.panelFrame(
-            contentSize: CGSize(width: 70, height: 400), visibleFrame: left, isVertical: true)
+            contentSize: CGSize(width: 70, height: 400), visibleFrame: left, position: .left)
         #expect(vertical == CGRect(x: -1912, y: 340, width: 70, height: 400))
 
         let bottom = DockGeometry.panelFrame(
-            contentSize: CGSize(width: 400, height: 70), visibleFrame: main, isVertical: false)
+            contentSize: CGSize(width: 400, height: 70), visibleFrame: main, position: .bottom)
         #expect(bottom == CGRect(x: 556, y: 8, width: 400, height: 70))
+
+        let right = DockGeometry.panelFrame(
+            contentSize: CGSize(width: 70, height: 400), visibleFrame: left, position: .right)
+        #expect(right == CGRect(x: -78, y: 340, width: 70, height: 400))
     }
 
-    @Test func hiddenPanelStaysOnItsOwnScreen() {
+    @Test(arguments: DockPosition.allCases) func hiddenPanelStaysOnItsOwnScreen(position: DockPosition) {
         let frame = DockGeometry.panelFrame(
-            contentSize: CGSize(width: 70, height: 400), visibleFrame: main, isVertical: true)
-        #expect(main.contains(DockGeometry.hiddenFrame(for: frame, isVertical: true)))
+            contentSize: CGSize(width: 400, height: 400), visibleFrame: main, position: position)
+        #expect(main.contains(DockGeometry.hiddenFrame(for: frame, position: position)))
+    }
+
+    @Test func rightEdgeBelongsToItsOwnScreen() {
+        func atRightEdge(_ x: CGFloat) -> Bool {
+            DockGeometry.isAtEdge(
+                CGPoint(x: x, y: 500), screenFrame: left, allScreenFrames: [left, main], position: .right)
+        }
+        #expect(atRightEdge(-1))
+        #expect(atRightEdge(-8))
+        #expect(!atRightEdge(-9))
+        #expect(!atRightEdge(0))
     }
 
     @Test func pointerOnTheScreenToTheLeftIsNotAtTheEdge() {
         let screens = [left, main]
         func atMainEdge(_ x: CGFloat, _ y: CGFloat) -> Bool {
             DockGeometry.isAtEdge(
-                CGPoint(x: x, y: y), screenFrame: main, allScreenFrames: screens, isVertical: true)
+                CGPoint(x: x, y: y), screenFrame: main, allScreenFrames: screens, position: .left)
         }
         #expect(!atMainEdge(-900, 500))
         #expect(!atMainEdge(-1, 500))
@@ -56,10 +71,10 @@ struct DockGeometryTests {
         // A 70 pt native Dock pushes the panel up, leaving the pointer below it.
         let visible = CGRect(x: 0, y: 70, width: 1512, height: 880)
         let panel = DockGeometry.panelFrame(
-            contentSize: CGSize(width: 400, height: 70), visibleFrame: visible, isVertical: false)
+            contentSize: CGSize(width: 400, height: 70), visibleFrame: visible, position: .bottom)
         func isNear(_ x: CGFloat, _ y: CGFloat) -> Bool {
             DockGeometry.isNear(
-                CGPoint(x: x, y: y), panelFrame: panel, screenFrame: main, isVertical: false)
+                CGPoint(x: x, y: y), panelFrame: panel, screenFrame: main, position: .bottom)
         }
         #expect(isNear(756, 1))
         #expect(isNear(756, 100))
@@ -70,7 +85,7 @@ struct DockGeometryTests {
     @Test func outerEdgeUsesTheNarrowBand() {
         func atLeftEdge(_ x: CGFloat) -> Bool {
             DockGeometry.isAtEdge(
-                CGPoint(x: x, y: 500), screenFrame: left, allScreenFrames: [left, main], isVertical: true)
+                CGPoint(x: x, y: 500), screenFrame: left, allScreenFrames: [left, main], position: .left)
         }
         #expect(atLeftEdge(-1920))
         #expect(atLeftEdge(-1918))

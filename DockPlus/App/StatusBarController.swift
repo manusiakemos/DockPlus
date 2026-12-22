@@ -1,6 +1,6 @@
 import AppKit
 
-final class StatusBarController: NSObject {
+final class StatusBarController: NSObject, NSMenuItemValidation {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let updateItem = NSMenuItem(title: "", action: #selector(checkForUpdates), keyEquivalent: "")
     private let updater: AppUpdater
@@ -43,6 +43,11 @@ final class StatusBarController: NSObject {
             systemSymbolName: version == nil ? "dock.rectangle" : "arrow.down.circle",
             accessibilityDescription: version == nil ? "DockPlus" : "DockPlus, update available"
         )
+    }
+
+    /// Sparkle ignores a request while a background check is running.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem !== updateItem || updater.canCheckForUpdates
     }
 
     @objc private func openPreferences() {

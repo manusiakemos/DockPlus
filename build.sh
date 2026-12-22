@@ -40,7 +40,10 @@ if [ "$SIGN_IDENTITY" != "-" ]; then
 fi
 
 codesign --verify --deep --strict "$APP"
-lipo "$APP/Contents/MacOS/DockPlus" -verify_arch arm64 x86_64
+# One architecture per call: Xcode 27's lipo does not accept a list here.
+for arch in arm64 x86_64; do
+    lipo "$APP/Contents/MacOS/DockPlus" -verify_arch "$arch"
+done
 
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
 dmg="$DIST_DIR/DockPlus_${version}_universal.dmg"

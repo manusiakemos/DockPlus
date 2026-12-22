@@ -37,54 +37,65 @@ nonisolated enum DockGeometry {
         min(24, min(size.width, size.height) / 2)
     }
 
-    static func availableLength(in visibleFrame: CGRect, isVertical: Bool) -> CGFloat {
-        (isVertical ? visibleFrame.height : visibleFrame.width) - 2 * screenMargin
+    static func availableLength(in visibleFrame: CGRect, position: DockPosition) -> CGFloat {
+        (position.isVertical ? visibleFrame.height : visibleFrame.width) - 2 * screenMargin
     }
 
-    static func panelFrame(contentSize: CGSize, visibleFrame: CGRect, isVertical: Bool) -> CGRect {
+    static func panelFrame(contentSize: CGSize, visibleFrame: CGRect, position: DockPosition) -> CGRect {
+        let centred = CGPoint(
+            x: visibleFrame.midX - contentSize.width / 2, y: visibleFrame.midY - contentSize.height / 2)
         let origin =
-            isVertical
-            ? CGPoint(x: visibleFrame.minX + screenMargin, y: visibleFrame.midY - contentSize.height / 2)
-            : CGPoint(x: visibleFrame.midX - contentSize.width / 2, y: visibleFrame.minY + screenMargin)
+            switch position {
+            case .left: CGPoint(x: visibleFrame.minX + screenMargin, y: centred.y)
+            case .right: CGPoint(x: visibleFrame.maxX - screenMargin - contentSize.width, y: centred.y)
+            case .bottom: CGPoint(x: centred.x, y: visibleFrame.minY + screenMargin)
+            }
         return CGRect(origin: origin, size: contentSize)
     }
 
     /// Where the panel fades out to. It moves no further than the margin, so it never
     /// slides onto a neighbouring display.
-    static func hiddenFrame(for frame: CGRect, isVertical: Bool) -> CGRect {
-        frame.offsetBy(dx: isVertical ? -screenMargin : 0, dy: isVertical ? 0 : -screenMargin)
+    static func hiddenFrame(for frame: CGRect, position: DockPosition) -> CGRect {
+        switch position {
+        case .left: frame.offsetBy(dx: -screenMargin, dy: 0)
+        case .right: frame.offsetBy(dx: screenMargin, dy: 0)
+        case .bottom: frame.offsetBy(dx: 0, dy: -screenMargin)
+        }
     }
 
     /// Whether the pointer is close enough to keep the dock open. The area reaches the screen edge,
     /// because the native Dock can sit between that edge and the panel.
-    static func isNear(_ point: CGPoint, panelFrame: CGRect, screenFrame: CGRect, isVertical: Bool) -> Bool {
-        var area = panelFrame.insetBy(dx: -20, dy: -20)
-        if isVertical {
-            area.size.width = area.maxX - screenFrame.minX
-            area.origin.x = screenFrame.minX
-        } else {
-            area.size.height = area.maxY - screenFrame.minY
-            area.origin.y = screenFrame.minY
+    static func isNear(
+        _ point: CGPoint, panelFrame: CGRect, screenFrame: CGRect, position: DockPosition
+    ) -> Bool {
+        let area = panelFrame.insetBy(dx: -20, dy: -20)
+        guard screenFrame.contains(point) else { return false }
+        switch position {
+        case .left: return point.x <= area.maxX && (area.minY...area.maxY).contains(point.y)
+        case .right: return point.x >= area.minX && (area.minY...area.maxY).contains(point.y)
+        case .bottom: return point.y <= area.maxY && (area.minX...area.maxX).contains(point.x)
         }
-        return screenFrame.contains(point) && area.contains(point)
     }
 
     /// Whether the pointer touches the dock's edge of `screenFrame`. The pointer passes straight
     /// through an edge shared with another display, so that edge gets a wider band.
     static func isAtEdge(
-        _ point: CGPoint, screenFrame: CGRect, allScreenFrames: [CGRect], isVertical: Bool
+        _ point: CGPoint, screenFrame: CGRect, allScreenFrames: [CGRect], position: DockPosition
     ) -> Bool {
-        let distance = isVertical ? point.x - screenFrame.minX : point.y - screenFrame.minY
-        let isAlongEdge =
-            isVertical
-            ? (screenFrame.minY..<screenFrame.maxY).contains(point.y)
-            : (screenFrame.minX..<screenFrame.maxX).contains(point.x)
-        guard isAlongEdge, distance >= 0 else { return false }
-
-        let beyond =
-            isVertical
-            ? CGPoint(x: screenFrame.minX - 1, y: point.y)
-            : CGPoint(x: point.x, y: screenFrame.minY - 1)
+        guard screenFrame.contains(point) else { return false }
+        let distance: CGFloat
+        let beyond: CGPoint
+        switch position {
+        case .left:
+            distance = point.x - screenFrame.minX
+            beyond = CGPoint(x: screenFrame.minX - 1, y: point.y)
+        case .right:
+            distance = screenFrame.maxX - point.x
+            beyond = CGPoint(x: screenFrame.maxX + 1, y: point.y)
+        case .bottom:
+            distance = point.y - screenFrame.minY
+            beyond = CGPoint(x: point.x, y: screenFrame.minY - 1)
+        }
         let isShared = allScreenFrames.contains { $0.contains(beyond) }
         return distance <= (isShared ? 8 : 2)
     }

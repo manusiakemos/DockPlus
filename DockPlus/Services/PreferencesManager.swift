@@ -1,56 +1,46 @@
 import AppKit
 import ServiceManagement
 
-enum DockPosition: String, CaseIterable, Identifiable {
-    case bottom
-    case left
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .bottom: "Bottom"
-        case .left: "Left"
-        }
-    }
-
-    var isVertical: Bool { self == .left }
-}
-
 @Observable
 final class PreferencesManager {
-    private(set) var disabledScreens: Set<String>
+    /// Chosen positions by display UUID. Displays without an entry use the default.
+    private var screenPositions: [String: String]
     private(set) var autoHideEnabled: Bool
     private(set) var launchAtLogin: Bool
     private(set) var iconSize: Double
-    private(set) var dockPosition: DockPosition
 
     /// Called after a preference that affects the dock panels changes.
     @ObservationIgnored var onChange: (() -> Void)?
 
     init() {
         let defaults = UserDefaults.standard
-        disabledScreens = Set(defaults.stringArray(forKey: "disabledScreens") ?? [])
+        screenPositions = defaults.dictionary(forKey: "screenPositions") as? [String: String] ?? [:]
         autoHideEnabled = defaults.bool(forKey: "autoHideEnabled")
         let savedIconSize = defaults.double(forKey: "iconSize")
         iconSize = savedIconSize > 0 ? savedIconSize : 48
-        let savedPosition = defaults.string(forKey: "dockPosition") ?? "left"
-        dockPosition = DockPosition(rawValue: savedPosition) ?? .left
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    /// Displays show the dock unless turned off, so newly connected ones get it automatically.
-    func isDockEnabled(on screen: NSScreen) -> Bool {
-        !disabledScreens.contains(screen.displayUUID)
+    /// The dock's edge on `screen`, or nil when it is off there.
+    func dockPosition(on screen: NSScreen) -> DockPosition? {
+        guard let saved = screenPositions[screen.displayUUID] else { return defaultPosition(on: screen) }
+        return DockPosition(rawValue: saved)
     }
 
-    func setDockEnabled(_ enabled: Bool, on screen: NSScreen) {
-        if enabled {
-            disabledScreens.remove(screen.displayUUID)
-        } else {
-            disabledScreens.insert(screen.displayUUID)
-        }
-        save(disabledScreens.sorted(), forKey: "disabledScreens")
+    /// Choosing the default clears the saved value, so the display keeps following the default
+    /// when another display becomes the main one.
+    func setDockPosition(_ position: DockPosition?, on screen: NSScreen) {
+        screenPositions[screen.displayUUID] =
+            position == defaultPosition(on: screen) ? nil : position?.rawValue ?? "off"
+        save(screenPositions, forKey: "screenPositions")
+    }
+
+    /// The main display has the native Dock, so it is off by default. Every other display uses
+    /// the single position saved by DockPlus 1.0, or the left edge.
+    private func defaultPosition(on screen: NSScreen) -> DockPosition? {
+        guard !screen.isMainDisplay else { return nil }
+        let saved = UserDefaults.standard.string(forKey: "dockPosition")
+        return saved.flatMap(DockPosition.init(rawValue:)) ?? .left
     }
 
     func setIconSize(_ size: Double) {
@@ -61,11 +51,6 @@ final class PreferencesManager {
     func setAutoHide(_ enabled: Bool) {
         autoHideEnabled = enabled
         save(enabled, forKey: "autoHideEnabled")
-    }
-
-    func setDockPosition(_ position: DockPosition) {
-        dockPosition = position
-        save(position.rawValue, forKey: "dockPosition")
     }
 
     private func save(_ value: Any, forKey key: String) {

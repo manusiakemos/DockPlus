@@ -1,15 +1,15 @@
 # DockPlus
 
-A second dock for macOS that shows on every screen, for multi-monitor setups where only one screen gets the native dock.
+A second dock for macOS, for multi-monitor setups where only one screen gets the native dock.
 
 ![macOS](https://img.shields.io/badge/macOS-14.0+-blue)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange)
 
 ## Features
 
-- **Every screen** - The dock appears on all connected screens, including newly plugged-in ones; turn off any screen in Preferences
+- **A dock per screen** - Every extra screen gets its own dock, including newly plugged-in ones. The main display keeps the native Dock
 - **Fits the screen** - Icons shrink when the app list is longer than the screen, and very long lists scroll
-- **Dock position** - Bottom or left side of screen
+- **Position per screen** - Left, bottom, right or off, chosen separately for each screen
 - **Pinned apps** - Pin/unpin apps, reorder via drag-and-drop, drag `.app` files from Finder to pin
 - **Running apps** - Shows all running apps with active indicator dots
 - **Auto-hide** - Dock hides when mouse moves away, reappears at screen edge
@@ -54,10 +54,9 @@ Alternatively, open `DockPlus.xcodeproj` in Xcode and run (Cmd+R).
 ## Usage
 
 1. Launch DockPlus - it appears as a menu bar icon
-2. The dock appears on every connected screen
+2. The dock appears on the left of every screen except the main display. With a single screen, pick a position in Preferences to show it
 3. Click the menu bar icon to access **Preferences**:
-   - **Show dock on** - Turn the dock on or off per screen
-   - **Position** - Bottom or Left
+   - **Screens** - Choose Off, Left, Bottom or Right for each screen
    - **Icon size** - Slider from 24px to 64px
    - **Auto-hide** - Toggle automatic hiding
    - **Launch at login** - Start automatically on login

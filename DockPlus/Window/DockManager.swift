@@ -1,6 +1,6 @@
 import AppKit
 
-/// Keeps one dock panel on every enabled display.
+/// Keeps one dock panel on every display that has a dock position.
 final class DockManager {
     private var panels: [CGDirectDisplayID: DockPanelController] = [:]
     private let viewModel: DockViewModel
@@ -17,22 +17,21 @@ final class DockManager {
 
     /// Call after displays or preferences change.
     func refresh() {
-        let enabled = screenManager.screens.filter { preferencesManager.isDockEnabled(on: $0) }
-        let enabledIDs = Set(enabled.map(\.displayID))
+        var remaining = panels
+        panels = [:]
 
-        for (id, panel) in panels where !enabledIDs.contains(id) {
-            panel.close()
-            panels[id] = nil
-        }
-
-        for screen in enabled {
-            if let panel = panels[screen.displayID] {
-                panel.update(screen: screen)
+        for screen in screenManager.screens {
+            guard let position = preferencesManager.dockPosition(on: screen) else { continue }
+            if let panel = remaining.removeValue(forKey: screen.displayID) {
+                panel.update(screen: screen, position: position)
+                panels[screen.displayID] = panel
             } else {
                 panels[screen.displayID] = DockPanelController(
-                    screen: screen, viewModel: viewModel, preferencesManager: preferencesManager)
+                    screen: screen, position: position, viewModel: viewModel,
+                    preferencesManager: preferencesManager)
             }
         }
+        remaining.values.forEach { $0.close() }
 
         autoHideController.update(panels: Array(panels.values))
     }
