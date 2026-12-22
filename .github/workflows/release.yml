@@ -5,9 +5,11 @@ name: Release
 #
 # Required secret:
 #   SPARKLE_PRIVATE_KEY  EdDSA key matching SUPublicEDKey in Info.plist
-# Required unless a manual run sets macos_unsigned:
+# For notarized releases:
 #   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
 #   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
+# For manual runs with macos_unsigned:
+#   SELF_SIGNED_CERTIFICATE (base64 .p12), SELF_SIGNED_CERTIFICATE_PASSWORD
 
 on:
   push:
@@ -15,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       macos_unsigned:
-        description: Allow a build without Developer ID signing and notarization (ad-hoc signed; users must allow it once in System Settings)
+        description: Allow a build without Developer ID signing and notarization (self-signed; users must allow it once in System Settings)
         type: boolean
         default: false
 
@@ -68,19 +70,29 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SELF_SIGNED_CERTIFICATE: ${{ secrets.SELF_SIGNED_CERTIFICATE }}
+          SELF_SIGNED_CERTIFICATE_PASSWORD: ${{ secrets.SELF_SIGNED_CERTIFICATE_PASSWORD }}
           MACOS_UNSIGNED: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_unsigned }}
         run: |
           missing=""
           for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
+          identity="$APPLE_SIGNING_IDENTITY"
+          notarize=true
           if [ -n "$missing" ]; then
             if [ "$MACOS_UNSIGNED" != "true" ]; then
               echo "::error::Missing Apple secrets:$missing (see docs/release.md)"; exit 1
             fi
-            echo "::warning::The app is ad-hoc signed and not notarized (missing:$missing)"
-            echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"
-            exit 0
+            # Not ad-hoc: users would lose the Accessibility permission with every update.
+            if [ -z "$SELF_SIGNED_CERTIFICATE" ]; then
+              echo "::error::SELF_SIGNED_CERTIFICATE is not set (see docs/release.md)"; exit 1
+            fi
+            echo "::warning::The app is self-signed and not notarized (missing:$missing)"
+            APPLE_CERTIFICATE="$SELF_SIGNED_CERTIFICATE"
+            APPLE_CERTIFICATE_PASSWORD="$SELF_SIGNED_CERTIFICATE_PASSWORD"
+            identity="DockPlus Self-Signed"
+            notarize=false
           fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password=$(uuidgen)
@@ -93,7 +105,10 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" login.keychain-db
           rm "$certificate"
-          echo "SIGN_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+          {
+            echo "SIGN_IDENTITY=$identity"
+            echo "NOTARIZE=$notarize"
+          } >> "$GITHUB_ENV"
 
       - name: Build the DMG
         run: ./build.sh
@@ -102,7 +117,7 @@ jobs:
         run: scripts/check-launch.sh build/Build/Products/Release/DockPlus.app
 
       - name: Notarize
-        if: env.SIGN_IDENTITY != '-'
+        if: env.NOTARIZE == 'true'
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -132,7 +147,7 @@ jobs:
         run: |
           {
             cat "${DMG%.dmg}.md"
-            if [ "$SIGN_IDENTITY" = "-" ]; then
+            if [ "$NOTARIZE" != "true" ]; then
               printf '\n\n%s\n' "This build is not notarized. The first time you open it, macOS blocks it: go to System Settings > Privacy & Security and click **Open Anyway**. Later updates install from within the app."
             fi
           } > "$RUNNER_TEMP/notes.md"

@@ -1,32 +1,35 @@
 import AppKit
 
-/// Hides each display's dock when the pointer leaves it and reveals it at that display's edge.
+/// Hides docks when the pointer leaves them and reveals them at their screen edge.
 final class AutoHideController {
-    private let preferencesManager: PreferencesManager
+    /// Only the docks that hide automatically.
     private var panels: [DockPanelController] = []
     private var hideTimers: [ObjectIdentifier: Timer] = [:]
     private var globalMonitor: Any?
 
-    init(preferencesManager: PreferencesManager) {
-        self.preferencesManager = preferencesManager
-    }
-
-    func update(panels: [DockPanelController]) {
-        self.panels = panels
+    func update(panels allPanels: [DockPanelController]) {
+        panels = allPanels.filter(\.hidesAutomatically)
 
         let current = Set(panels.map(ObjectIdentifier.init))
         for id in hideTimers.keys where !current.contains(id) {
             cancelHide(id)
         }
+        for panel in allPanels where !panel.hidesAutomatically {
+            panel.reveal()
+        }
+        let pointer = NSEvent.mouseLocation
+        for panel in panels where panel.isRevealed && !keepsOpen(panel, pointer: pointer) {
+            panel.hide()
+        }
 
-        if preferencesManager.autoHideEnabled {
-            start()
+        if panels.isEmpty {
+            stopMonitoring()
         } else {
-            stop()
+            startMonitoring()
         }
     }
 
-    private func start() {
+    private func startMonitoring() {
         guard globalMonitor == nil else { return }
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -35,13 +38,11 @@ final class AutoHideController {
         }
     }
 
-    private func stop() {
+    private func stopMonitoring() {
         if let globalMonitor {
             NSEvent.removeMonitor(globalMonitor)
         }
         globalMonitor = nil
-        hideTimers.keys.forEach(cancelHide)
-        panels.forEach { $0.reveal() }
     }
 
     private func handleMouseMoved() {
