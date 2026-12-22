@@ -19,47 +19,58 @@ enum DockPosition: String, CaseIterable, Identifiable {
 
 @Observable
 final class PreferencesManager {
-    private(set) var targetScreenID: CGDirectDisplayID
+    private(set) var disabledScreens: Set<String>
     private(set) var autoHideEnabled: Bool
     private(set) var launchAtLogin: Bool
     private(set) var iconSize: Double
     private(set) var dockPosition: DockPosition
 
+    /// Called after a preference that affects the dock panels changes.
+    @ObservationIgnored var onChange: (() -> Void)?
+
     init() {
-        let savedScreenID = UserDefaults.standard.integer(forKey: "targetScreenID")
-        if savedScreenID != 0 {
-            targetScreenID = CGDirectDisplayID(savedScreenID)
-        } else {
-            // Default to secondary screen if available, otherwise primary
-            let secondaryScreen = NSScreen.screens.first(where: { $0.displayID != CGMainDisplayID() })
-            targetScreenID = secondaryScreen?.displayID ?? CGMainDisplayID()
-        }
-        autoHideEnabled = UserDefaults.standard.bool(forKey: "autoHideEnabled")
-        let savedIconSize = UserDefaults.standard.double(forKey: "iconSize")
+        let defaults = UserDefaults.standard
+        disabledScreens = Set(defaults.stringArray(forKey: "disabledScreens") ?? [])
+        autoHideEnabled = defaults.bool(forKey: "autoHideEnabled")
+        let savedIconSize = defaults.double(forKey: "iconSize")
         iconSize = savedIconSize > 0 ? savedIconSize : 48
-        let savedPosition = UserDefaults.standard.string(forKey: "dockPosition") ?? "left"
+        let savedPosition = defaults.string(forKey: "dockPosition") ?? "left"
         dockPosition = DockPosition(rawValue: savedPosition) ?? .left
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    func setIconSize(_ size: Double) {
-        iconSize = size
-        UserDefaults.standard.set(size, forKey: "iconSize")
+    /// Displays show the dock unless turned off, so newly connected ones get it automatically.
+    func isDockEnabled(on screen: NSScreen) -> Bool {
+        !disabledScreens.contains(screen.displayUUID)
     }
 
-    func setTargetScreen(_ id: CGDirectDisplayID) {
-        targetScreenID = id
-        UserDefaults.standard.set(Int(id), forKey: "targetScreenID")
+    func setDockEnabled(_ enabled: Bool, on screen: NSScreen) {
+        if enabled {
+            disabledScreens.remove(screen.displayUUID)
+        } else {
+            disabledScreens.insert(screen.displayUUID)
+        }
+        save(disabledScreens.sorted(), forKey: "disabledScreens")
+    }
+
+    func setIconSize(_ size: Double) {
+        iconSize = size
+        save(size, forKey: "iconSize")
     }
 
     func setAutoHide(_ enabled: Bool) {
         autoHideEnabled = enabled
-        UserDefaults.standard.set(enabled, forKey: "autoHideEnabled")
+        save(enabled, forKey: "autoHideEnabled")
     }
 
     func setDockPosition(_ position: DockPosition) {
         dockPosition = position
-        UserDefaults.standard.set(position.rawValue, forKey: "dockPosition")
+        save(position.rawValue, forKey: "dockPosition")
+    }
+
+    private func save(_ value: Any, forKey key: String) {
+        UserDefaults.standard.set(value, forKey: key)
+        onChange?()
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {

@@ -4,58 +4,89 @@ import UniformTypeIdentifiers
 struct DockContainerView: View {
     let viewModel: DockViewModel
     let preferencesManager: PreferencesManager
-    @State private var draggedItemId: String?
+    let layout: DockPanelLayout
+    let onSizeChange: (CGSize) -> Void
 
-    private var iconSize: Double { preferencesManager.iconSize }
     private var isVertical: Bool { preferencesManager.dockPosition.isVertical }
 
     var body: some View {
-        let layout = isVertical
-            ? AnyLayout(VStackLayout(spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 2))
+        let pinnedItems = viewModel.pinnedItems
+        let runningItems = viewModel.runningOnlyItems
+        let itemCount = pinnedItems.count + runningItems.count
+        let hasSeparator = !pinnedItems.isEmpty && !runningItems.isEmpty
+        let iconSize = DockGeometry.fittedIconSize(
+            preferred: preferencesManager.iconSize,
+            itemCount: itemCount,
+            hasSeparator: hasSeparator,
+            availableLength: layout.availableLength
+        )
+        let length = DockGeometry.dockLength(
+            iconSize: iconSize, itemCount: itemCount, hasSeparator: hasSeparator)
 
-        layout {
-            ForEach(viewModel.pinnedItems) { item in
+        Group {
+            if length > layout.availableLength {
+                ScrollView(isVertical ? .vertical : .horizontal, showsIndicators: false) {
+                    items(pinned: pinnedItems, running: runningItems, iconSize: iconSize)
+                }
+                .frame(
+                    width: isVertical ? nil : layout.availableLength,
+                    height: isVertical ? layout.availableLength : nil
+                )
+            } else {
+                items(pinned: pinnedItems, running: runningItems, iconSize: iconSize)
+            }
+        }
+        .fixedSize()
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSizeChange($0) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
+            handleFinderDrop(providers)
+        }
+    }
+
+    private func items(pinned: [DockItem], running: [DockItem], iconSize: Double) -> some View {
+        let stack = isVertical
+            ? AnyLayout(VStackLayout(spacing: DockGeometry.itemSpacing))
+            : AnyLayout(HStackLayout(spacing: DockGeometry.itemSpacing))
+
+        return stack {
+            ForEach(pinned) { item in
                 DockItemView(
                     item: item, icon: viewModel.icon(for: item),
-                    iconSize: iconSize
+                    iconSize: iconSize, isVertical: isVertical
                 ) {
                     viewModel.activateApp(item)
                 }
                 .onDrag {
-                    draggedItemId = item.id
+                    viewModel.draggedItemID = item.id
                     return NSItemProvider(object: item.id as NSString)
                 }
                 .onDrop(
                     of: [UTType.text],
                     delegate: PinnedItemDropDelegate(
                         targetItem: item,
-                        viewModel: viewModel,
-                        draggedItemId: $draggedItemId
+                        viewModel: viewModel
                     )
                 )
                 .contextMenu { contextMenu(for: item) }
             }
 
-            if !viewModel.pinnedItems.isEmpty && !viewModel.runningOnlyItems.isEmpty {
-                SeparatorView(isVertical: isVertical)
+            if !pinned.isEmpty && !running.isEmpty {
+                SeparatorView(isVertical: isVertical, length: iconSize)
             }
 
-            ForEach(viewModel.runningOnlyItems) { item in
+            ForEach(running) { item in
                 DockItemView(
                     item: item, icon: viewModel.icon(for: item),
-                    iconSize: iconSize
+                    iconSize: iconSize, isVertical: isVertical
                 ) {
                     viewModel.activateApp(item)
                 }
                 .contextMenu { contextMenu(for: item) }
             }
         }
-        .padding(isVertical ? .vertical : .horizontal, 12)
+        .padding(isVertical ? .vertical : .horizontal, DockGeometry.endPadding)
         .padding(isVertical ? .horizontal : .vertical, 4)
-        .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
-            handleFinderDrop(providers)
-        }
     }
 
     @ViewBuilder
@@ -98,15 +129,14 @@ struct DockContainerView: View {
 struct PinnedItemDropDelegate: DropDelegate {
     let targetItem: DockItem
     let viewModel: DockViewModel
-    @Binding var draggedItemId: String?
 
     func performDrop(info: DropInfo) -> Bool {
-        draggedItemId = nil
+        viewModel.draggedItemID = nil
         return true
     }
 
     func dropEntered(info: DropInfo) {
-        guard let draggedId = draggedItemId, draggedId != targetItem.id else { return }
+        guard let draggedId = viewModel.draggedItemID, draggedId != targetItem.id else { return }
         withAnimation(.easeInOut(duration: 0.2)) {
             viewModel.reorderPinned(draggedId: draggedId, targetId: targetItem.id)
         }

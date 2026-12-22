@@ -5,17 +5,18 @@ final class DockViewModel {
     let runningAppsService = RunningAppsService()
     let pinnedAppsStore = PinnedAppsStore()
 
-    private var iconCache: [String: NSImage] = [:]
+    /// Shared by every display's dock so a pin can be dragged between them.
+    var draggedItemID: String?
+
+    @ObservationIgnored private var iconCache: [String: NSImage] = [:]
 
     var dockItems: [DockItem] {
         var items: [DockItem] = []
 
         for var pinned in pinnedAppsStore.pinnedApps {
-            if let running = runningAppsService.runningApps.first(where: {
-                $0.bundleIdentifier == pinned.id
-            }) {
+            if runningAppsService.runningApps.contains(where: { $0.bundleIdentifier == pinned.id }) {
                 pinned.isRunning = true
-                pinned.isActive = running.isActive
+                pinned.isActive = pinned.id == runningAppsService.activeBundleID
             }
             items.append(pinned)
         }
@@ -35,7 +36,7 @@ final class DockViewModel {
                     bundlePath: bundleURL.path,
                     isPinned: false,
                     isRunning: true,
-                    isActive: app.isActive
+                    isActive: bundleId == runningAppsService.activeBundleID
                 ))
         }
 

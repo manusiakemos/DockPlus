@@ -1,12 +1,16 @@
 import SwiftUI
 
 struct SeparatorView: View {
-    var isVertical: Bool = false
+    let isVertical: Bool
+    let length: CGFloat
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 1)
+        Rectangle()
             .fill(Color.white.opacity(0.3))
-            .frame(width: isVertical ? 40 : 2, height: isVertical ? 2 : 40)
-            .padding(isVertical ? .vertical : .horizontal, 4)
+            .frame(width: isVertical ? length : 1, height: isVertical ? 1 : length)
+            .frame(
+                width: isVertical ? nil : DockGeometry.separatorLength,
+                height: isVertical ? DockGeometry.separatorLength : nil
+            )
     }
 }

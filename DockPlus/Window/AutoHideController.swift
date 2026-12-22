@@ -1,18 +1,32 @@
 import AppKit
 
+/// Hides each display's dock when the pointer leaves it and reveals it at that display's edge.
 final class AutoHideController {
-    private var globalMonitor: Any?
-    private var isVisible = true
-    private let panelController: DockPanelController
     private let preferencesManager: PreferencesManager
-    private var hideTimer: Timer?
+    private var panels: [DockPanelController] = []
+    private var hideTimers: [ObjectIdentifier: Timer] = [:]
+    private var globalMonitor: Any?
 
-    init(panelController: DockPanelController, preferencesManager: PreferencesManager) {
-        self.panelController = panelController
+    init(preferencesManager: PreferencesManager) {
         self.preferencesManager = preferencesManager
     }
 
-    func start() {
+    func update(panels: [DockPanelController]) {
+        self.panels = panels
+
+        let current = Set(panels.map(ObjectIdentifier.init))
+        for id in hideTimers.keys where !current.contains(id) {
+            cancelHide(id)
+        }
+
+        if preferencesManager.autoHideEnabled {
+            start()
+        } else {
+            stop()
+        }
+    }
+
+    private func start() {
         guard globalMonitor == nil else { return }
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -21,79 +35,59 @@ final class AutoHideController {
         }
     }
 
-    func stop() {
-        if let monitor = globalMonitor {
-            NSEvent.removeMonitor(monitor)
-            globalMonitor = nil
+    private func stop() {
+        if let globalMonitor {
+            NSEvent.removeMonitor(globalMonitor)
         }
-        hideTimer?.invalidate()
-        hideTimer = nil
-    }
-
-    func updateState() {
-        if preferencesManager.autoHideEnabled {
-            start()
-        } else {
-            stop()
-            if !isVisible {
-                isVisible = true
-                panelController.showPanel(animated: true)
-            }
-        }
+        globalMonitor = nil
+        hideTimers.keys.forEach(cancelHide)
+        panels.forEach { $0.reveal() }
     }
 
     private func handleMouseMoved() {
-        guard preferencesManager.autoHideEnabled else { return }
-
-        let mouseLocation = NSEvent.mouseLocation
-
-        if isVisible {
-            if let panelFrame = panelController.panelFrame {
-                let expandedFrame = panelFrame.insetBy(dx: -20, dy: -10)
-                if expandedFrame.contains(mouseLocation) {
-                    hideTimer?.invalidate()
-                    hideTimer = nil
-                    return
+        let pointer = NSEvent.mouseLocation
+        for panel in panels {
+            if panel.isRevealed {
+                if keepsOpen(panel, pointer: pointer) {
+                    cancelHide(ObjectIdentifier(panel))
+                } else {
+                    scheduleHide(panel)
                 }
-            }
-            scheduleHide()
-        } else {
-            let screen = panelController.targetScreen
-            let screenFrame = screen.frame
-
-            let isAtEdge: Bool
-            switch preferencesManager.dockPosition {
-            case .bottom:
-                isAtEdge = mouseLocation.y <= screenFrame.origin.y + 2
-                    && mouseLocation.x >= screenFrame.origin.x
-                    && mouseLocation.x <= screenFrame.origin.x + screenFrame.width
-            case .left:
-                isAtEdge = mouseLocation.x <= screenFrame.origin.x + 2
-                    && mouseLocation.y >= screenFrame.origin.y
-                    && mouseLocation.y <= screenFrame.origin.y + screenFrame.height
-            }
-
-            if isAtEdge {
-                showDock()
+            } else if isAtEdge(of: panel, pointer: pointer) {
+                panel.reveal()
             }
         }
     }
 
-    private func showDock() {
-        hideTimer?.invalidate()
-        hideTimer = nil
-        isVisible = true
-        panelController.showPanel(animated: true)
+    private func isAtEdge(of panel: DockPanelController, pointer: NSPoint) -> Bool {
+        DockGeometry.isAtEdge(
+            pointer, screenFrame: panel.screen.frame, allScreenFrames: NSScreen.screens.map(\.frame),
+            isVertical: preferencesManager.dockPosition.isVertical)
     }
 
-    private func scheduleHide() {
-        guard hideTimer == nil else { return }
-        hideTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+    /// The edge counts even away from the panel; otherwise the dock would hide and reveal in a loop there.
+    private func keepsOpen(_ panel: DockPanelController, pointer: NSPoint) -> Bool {
+        isAtEdge(of: panel, pointer: pointer)
+            || DockGeometry.isNear(
+                pointer, panelFrame: panel.frame, screenFrame: panel.screen.frame,
+                isVertical: preferencesManager.dockPosition.isVertical)
+    }
+
+    private func scheduleHide(_ panel: DockPanelController) {
+        let id = ObjectIdentifier(panel)
+        guard hideTimers[id] == nil else { return }
+        hideTimers[id] = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self, weak panel] _ in
             MainActor.assumeIsolated {
-                self?.isVisible = false
-                self?.panelController.hidePanel(animated: true)
-                self?.hideTimer = nil
+                guard let self else { return }
+                self.hideTimers[id] = nil
+                // Global monitors do not report movement over our own panel, so check again.
+                guard let panel, !self.keepsOpen(panel, pointer: NSEvent.mouseLocation) else { return }
+                panel.hide()
             }
         }
+    }
+
+    private func cancelHide(_ id: ObjectIdentifier) {
+        hideTimers.removeValue(forKey: id)?.invalidate()
     }
 }

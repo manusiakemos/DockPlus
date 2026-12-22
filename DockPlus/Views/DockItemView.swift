@@ -4,17 +4,25 @@ struct DockItemView: View {
     let item: DockItem
     let icon: NSImage
     let iconSize: Double
+    let isVertical: Bool
     let action: () -> Void
 
     @State private var isHovering = false
     @State private var bounceOffset: CGFloat = 0
 
-    private var itemWidth: CGFloat { iconSize + 10 }
-    private var itemHeight: CGFloat { iconSize + 18 }
+    private var length: CGFloat { iconSize + DockGeometry.itemPadding }
+    private var thickness: CGFloat { iconSize + 18 }
     private var dotSize: CGFloat { item.isActive ? 5 : 3 }
 
     var body: some View {
-        VStack(spacing: 2) {
+        // The running indicator sits on the screen-edge side of the icon.
+        let stack = isVertical
+            ? AnyLayout(HStackLayout(spacing: 2))
+            : AnyLayout(VStackLayout(spacing: 2))
+
+        stack {
+            if isVertical { indicator }
+
             Image(nsImage: icon)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
@@ -24,12 +32,10 @@ struct DockItemView: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.6), value: bounceOffset)
                 .animation(.easeInOut(duration: 0.15), value: isHovering)
 
-            Circle()
-                .fill(Color.white)
-                .frame(width: dotSize, height: dotSize)
-                .opacity(item.isRunning ? 1 : 0)
+            if !isVertical { indicator }
         }
-        .frame(width: itemWidth, height: itemHeight)
+        .frame(width: isVertical ? thickness : length, height: isVertical ? length : thickness)
+        .contentShape(Rectangle())
         .onHover { hovering in
             isHovering = hovering
         }
@@ -42,6 +48,14 @@ struct DockItemView: View {
                 startBounce()
             }
         }
+    }
+
+    private var indicator: some View {
+        Circle()
+            .fill(Color.white)
+            .frame(width: dotSize, height: dotSize)
+            .frame(width: 5, height: 5)
+            .opacity(item.isRunning ? 1 : 0)
     }
 
     private func startBounce() {

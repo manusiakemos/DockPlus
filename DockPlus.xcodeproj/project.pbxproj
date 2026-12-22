@@ -8,18 +8,44 @@
 
 /* Begin PBXFileReference section */
 		A4F2F60E2F567FFE00B8AA38 /* DockPlus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DockPlus.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0C7E5700000000000000001 /* DockPlusTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DockPlusTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		D0C7E5700000000000000002 /* Exceptions for "DockPlus" folder in "DockPlusTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Window/DockGeometry.swift,
+			);
+			target = D0C7E5700000000000000004 /* DockPlusTests */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A4F2F6102F567FFE00B8AA38 /* DockPlus */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D0C7E5700000000000000002 /* Exceptions for "DockPlus" folder in "DockPlusTests" target */,
+			);
 			path = DockPlus;
+			sourceTree = "<group>";
+		};
+		D0C7E5700000000000000003 /* DockPlusTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DockPlusTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A4F2F60B2F567FFE00B8AA38 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D0C7E5700000000000000006 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +59,7 @@
 			isa = PBXGroup;
 			children = (
 				A4F2F6102F567FFE00B8AA38 /* DockPlus */,
+				D0C7E5700000000000000003 /* DockPlusTests */,
 				A4F2F60F2F567FFE00B8AA38 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +68,7 @@
 			isa = PBXGroup;
 			children = (
 				A4F2F60E2F567FFE00B8AA38 /* DockPlus.app */,
+				D0C7E5700000000000000001 /* DockPlusTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -69,6 +97,25 @@
 			productName = DockPlus;
 			productReference = A4F2F60E2F567FFE00B8AA38 /* DockPlus.app */;
 			productType = "com.apple.product-type.application";
+		};
+		D0C7E5700000000000000004 /* DockPlusTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D0C7E5700000000000000007 /* Build configuration list for PBXNativeTarget "DockPlusTests" */;
+			buildPhases = (
+				D0C7E5700000000000000005 /* Sources */,
+				D0C7E5700000000000000006 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D0C7E5700000000000000003 /* DockPlusTests */,
+			);
+			name = DockPlusTests;
+			productName = DockPlusTests;
+			productReference = D0C7E5700000000000000001 /* DockPlusTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -100,6 +147,7 @@
 			projectRoot = "";
 			targets = (
 				A4F2F60D2F567FFE00B8AA38 /* DockPlus */,
+				D0C7E5700000000000000004 /* DockPlusTests */,
 			);
 		};
 /* End PBXProject section */
@@ -116,6 +164,13 @@
 
 /* Begin PBXSourcesBuildPhase section */
 		A4F2F60A2F567FFE00B8AA38 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D0C7E5700000000000000005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -252,7 +307,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 26.2;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tabalongtech.DockPlus;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -280,7 +335,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 26.2;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tabalongtech.DockPlus;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -291,6 +346,32 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		D0C7E5700000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tabalongtech.DockPlusTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D0C7E5700000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tabalongtech.DockPlusTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -312,6 +393,15 @@
 			buildConfigurations = (
 				A4F2F61A2F567FFE00B8AA38 /* Debug */,
 				A4F2F61B2F567FFE00B8AA38 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D0C7E5700000000000000007 /* Build configuration list for PBXNativeTarget "DockPlusTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D0C7E5700000000000000008 /* Debug */,
+				D0C7E5700000000000000009 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
