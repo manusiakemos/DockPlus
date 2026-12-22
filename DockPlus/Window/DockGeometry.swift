@@ -77,16 +77,30 @@ nonisolated enum DockGeometry {
         return CGRect(origin: origin, size: contentSize)
     }
 
-    /// macOS can leave 8 pt around tiled windows, give or take a point.
-    private static let tileMargin: CGFloat = 10
+    /// The screen edges that a window reaches. macOS can leave 8 pt around tiled windows, give or take
+    /// a point. Terminal windows are a whole number of characters wide and high, so they can also end
+    /// short of the right and bottom edges.
+    private struct TouchedEdges {
+        let left, right, top, bottom: Bool
 
-    /// Whether a window that reaches under the dock is in a half or quarter of the screen.
-    static func isTile(_ window: CGRect, in visibleFrame: CGRect) -> Bool {
-        isHalf(window.width, of: visibleFrame.width) || isHalf(window.height, of: visibleFrame.height)
+        init(of window: CGRect, in visibleFrame: CGRect) {
+            left = window.minX - visibleFrame.minX < 10
+            right = visibleFrame.maxX - window.maxX < 20
+            top = visibleFrame.maxY - window.maxY < 10
+            bottom = window.minY - visibleFrame.minY < 30
+        }
     }
 
     private static func isHalf(_ length: CGFloat, of total: CGFloat) -> Bool {
-        abs(length - total / 2) < 3 * tileMargin
+        abs(length - total / 2) < 30
+    }
+
+    /// Whether a window that reaches under the dock is in a half or quarter of the screen.
+    static func isTile(_ window: CGRect, in visibleFrame: CGRect) -> Bool {
+        let edges = TouchedEdges(of: window, in: visibleFrame)
+        // An app can also zoom a window to about half the width, but then it is away from the sides.
+        return (edges.left || edges.right) && isHalf(window.width, of: visibleFrame.width)
+            || isHalf(window.height, of: visibleFrame.height)
     }
 
     /// The frame of a maximized or tiled window once it leaves `reserved` points free for the dock.
@@ -95,30 +109,26 @@ nonisolated enum DockGeometry {
     static func frameClearOfDock(
         _ window: CGRect, visibleFrame: CGRect, position: DockPosition, reserved: CGFloat
     ) -> CGRect? {
-        guard reserved > 0, visibleFrame.insetBy(dx: -0.5, dy: -0.5).contains(window),
+        // macOS centres a Terminal window that ends up slightly wider than the screen.
+        guard reserved > 0, visibleFrame.insetBy(dx: -10, dy: -0.5).contains(window),
             window.width > visibleFrame.width * 0.3, window.height > visibleFrame.height * 0.3
         else { return nil }
 
-        // Terminal windows only grow by whole characters, so they end short of the right and bottom edges.
-        let touchesLeft = window.minX - visibleFrame.minX < tileMargin
-        let touchesRight = visibleFrame.maxX - window.maxX < 2 * tileMargin
-        let touchesTop = visibleFrame.maxY - window.maxY < tileMargin
-        let touchesBottom = window.minY - visibleFrame.minY < 3 * tileMargin
-        let spansScreen = (touchesLeft && touchesRight) || (touchesTop && touchesBottom)
-        let isInCorner = (touchesLeft || touchesRight) && (touchesTop || touchesBottom)
+        let edges = TouchedEdges(of: window, in: visibleFrame)
+        let spansScreen = (edges.left && edges.right) || (edges.top && edges.bottom)
         let isQuarter =
-            isInCorner && isHalf(window.width, of: visibleFrame.width)
-            && isHalf(window.height, of: visibleFrame.height)
+            (edges.left || edges.right) && (edges.top || edges.bottom)
+            && isHalf(window.width, of: visibleFrame.width) && isHalf(window.height, of: visibleFrame.height)
         guard spansScreen || isQuarter else { return nil }
 
-        var frame = window
+        var frame = window.intersection(visibleFrame)
         switch position {
-        case .left where touchesLeft:
+        case .left where edges.left:
             frame.origin.x += reserved
             frame.size.width -= reserved
-        case .right where touchesRight:
+        case .right where edges.right:
             frame.size.width -= reserved
-        case .bottom where touchesBottom:
+        case .bottom where edges.bottom:
             frame.origin.y += reserved
             frame.size.height -= reserved
         default:

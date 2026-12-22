@@ -38,6 +38,15 @@ struct WindowHistoryTests {
         #expect(window.frame == CGRect(x: 55, y: 0, width: 701, height: 949))
     }
 
+    /// Both halves have the same size, so it can look as if the window was dragged.
+    @Test func tilingToTheOtherHalfAndBackFitsIt() {
+        var window = TestWindow(at: normal)
+        window.change(to: leftHalf)
+        window.change(to: leftHalf.offsetBy(dx: 756, dy: 0))
+        window.change(to: leftHalf)
+        #expect(window.frame == CGRect(x: 55, y: 0, width: 701, height: 949))
+    }
+
     @Test func aZoomedHalfReturnsToThatHalf() {
         var window = TestWindow(at: normal)
         window.change(to: leftHalf)
@@ -47,6 +56,29 @@ struct WindowHistoryTests {
         window.reserved = 100
         window.check()
         #expect(window.frame == CGRect(x: 100, y: 0, width: 656, height: 949))
+    }
+
+    /// With a dock at the bottom, the window stays next to it.
+    @Test(arguments: [DockPosition.left, .bottom]) func aDraggedHalfReturnsToWhereItWasDragged(position: DockPosition) {
+        var window = TestWindow(at: normal)
+        window.position = position
+        window.change(to: leftHalf)
+        let dragged = window.frame.offsetBy(dx: 300, dy: 0)
+        window.change(to: dragged)
+        window.change(to: filled)
+        window.change(to: filled)
+        #expect(window.frame == dragged)
+    }
+
+    /// Some apps zoom a window to the width of its content.
+    @Test func aWindowZoomedToHalfTheWidthReturnsToItsFormerSize() {
+        let zoomed = CGRect(x: 400, y: 0, width: 740, height: 949)
+        var window = TestWindow(at: normal)
+        window.position = .bottom
+        window.change(to: zoomed)
+        #expect(window.frame == CGRect(x: 400, y: 55, width: 740, height: 894))
+        window.change(to: zoomed)
+        #expect(window.frame == normal)
     }
 
     /// They were left there before DockPlus was restarted.
@@ -78,6 +110,20 @@ struct WindowHistoryTests {
         window.enterFullScreen()
         window.change(to: last)
         #expect(window.frame == fitted)
+        window.change(to: filled)
+        #expect(window.frame == normal)
+    }
+
+    /// Chrome's window in full screen does not include its toolbar.
+    @Test func aWindowSeenTooEarlyInFullScreenStillFollowsTheDock() {
+        var window = TestWindow(at: normal)
+        window.change(to: filled)
+        window.change(to: CGRect(x: 0, y: 0, width: 1512, height: 894))
+        window.enterFullScreen()
+        window.change(to: fitted)
+        window.reserved = 100
+        window.check()
+        #expect(window.frame == CGRect(x: 100, y: 0, width: 1412, height: 949))
         window.change(to: filled)
         #expect(window.frame == normal)
     }
@@ -128,6 +174,36 @@ struct WindowHistoryTests {
         window.change(to: filled)
         window.change(to: filled)
         #expect(window.frame == moved)
+    }
+
+    @Test(arguments: [CGRect(x: 0, y: 0, width: 1512, height: 949), CGRect(x: 0, y: 0, width: 756, height: 949)])
+    func aWindowDraggedUnderTheDockKeepsItsSize(tiled: CGRect) {
+        var window = TestWindow(at: normal)
+        window.change(to: tiled)
+        let fitted = window.frame
+        for distance in [-55, 300, -55] as [CGFloat] {
+            window.change(to: fitted.offsetBy(dx: distance, dy: 0))
+        }
+        #expect(window.frame == fitted)
+        // Lower down, a part of it is off the screen, and it stays there.
+        let dragged = fitted.offsetBy(dx: -55, dy: -8)
+        window.change(to: dragged)
+        #expect(window.frame == dragged)
+    }
+
+    /// The dock there can be at the same edge or at the other one.
+    @Test(arguments: [DockPosition.left, .right])
+    func aFittedWindowMovedToAnotherDisplayIsStillFitted(position: DockPosition) {
+        let room = CGRect(x: position == .left ? 1567 : 1512, y: 0, width: 1457, height: 949)
+        var window = TestWindow(at: normal)
+        window.change(to: filled)
+        window.visibleFrame = filled.offsetBy(dx: 1512, dy: 0)
+        window.position = position
+        window.change(to: fitted.offsetBy(dx: 1512, dy: 0))
+        #expect(window.frame == room)
+        window.change(to: window.visibleFrame)
+        #expect(window.frame.size == normal.size)
+        #expect(room.contains(window.frame))
     }
 
     @Test func aWindowPutBackByItsAnimationIsMovedAgain() {
