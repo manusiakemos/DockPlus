@@ -54,7 +54,7 @@ Alternatively, open `DockPlus.xcodeproj` in Xcode and run (Cmd+R).
 ## Usage
 
 1. Launch DockPlus - it appears as a menu bar icon
-2. The dock appears on the left of every screen except the main display
+2. The dock appears on the left of every screen except the main display. With a single screen, pick a position in Preferences to show it
 3. Click the menu bar icon to access **Preferences**:
    - **Screens** - Choose Off, Left, Bottom or Right for each screen
    - **Icon size** - Slider from 24px to 64px

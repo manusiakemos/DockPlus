@@ -21,18 +21,26 @@ final class PreferencesManager {
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    /// The dock's edge on `screen`, or nil when it is off there. The main display has the native
-    /// Dock, so it is off by default; every other display, including a new one, starts on the left.
+    /// The dock's edge on `screen`, or nil when it is off there.
     func dockPosition(on screen: NSScreen) -> DockPosition? {
-        if let saved = screenPositions[screen.displayUUID] {
-            return DockPosition(rawValue: saved)
-        }
-        return screen.isMainDisplay ? nil : .left
+        guard let saved = screenPositions[screen.displayUUID] else { return defaultPosition(on: screen) }
+        return DockPosition(rawValue: saved)
     }
 
+    /// Choosing the default clears the saved value, so the display keeps following the default
+    /// when another display becomes the main one.
     func setDockPosition(_ position: DockPosition?, on screen: NSScreen) {
-        screenPositions[screen.displayUUID] = position?.rawValue ?? "off"
+        screenPositions[screen.displayUUID] =
+            position == defaultPosition(on: screen) ? nil : position?.rawValue ?? "off"
         save(screenPositions, forKey: "screenPositions")
+    }
+
+    /// The main display has the native Dock, so it is off by default. Every other display uses
+    /// the single position saved by DockPlus 1.0, or the left edge.
+    private func defaultPosition(on screen: NSScreen) -> DockPosition? {
+        guard !screen.isMainDisplay else { return nil }
+        let saved = UserDefaults.standard.string(forKey: "dockPosition")
+        return saved.flatMap(DockPosition.init(rawValue:)) ?? .left
     }
 
     func setIconSize(_ size: Double) {
