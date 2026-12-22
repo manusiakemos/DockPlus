@@ -13,6 +13,11 @@ nonisolated struct WindowHistory {
         func holds(_ frame: CGRect?) -> Bool {
             frame?.isClose(to: fitted) == true
         }
+
+        /// Whether a window still has the size it was given.
+        func holds(_ size: CGSize) -> Bool {
+            holds(CGRect(origin: fitted.origin, size: size))
+        }
     }
 
     private struct Move {
@@ -47,20 +52,19 @@ nonisolated struct WindowHistory {
         self.frame = frame
         /// What the dock leaves free of the screen.
         let room = clearOfDock(visibleFrame) ?? visibleFrame
-        /// The fit of a window that is already next to the dock.
-        func fitNextToDock(_ frame: CGRect) -> Fit? {
+        /// Whether a fitted window was dragged or went to another display, but kept its size.
+        let isMoved = frame.size == previous?.size && fit?.holds(frame.size) == true
+
+        if previous == nil || isMoved, fit?.holds(frame) != true {
+            // It can already be next to this dock. Without a previous frame, DockPlus put it there before a
+            // restart, or lost track of it in full screen.
             let tiled = CGRect(
                 x: frame.minX - room.minX + visibleFrame.minX, y: frame.minY - room.minY + visibleFrame.minY,
                 width: frame.width - room.width + visibleFrame.width,
                 height: frame.height - room.height + visibleFrame.height)
-            guard let target = clearOfDock(tiled), frame.isClose(to: target) else { return nil }
-            return Fit(tiled: tiled, fitted: target)
-        }
-
-        if previous == nil, fit?.holds(frame) != true, let found = fitNextToDock(frame) {
-            // DockPlus moved the window before it was restarted, or lost track of it in full screen.
-            fit = found
-            normalFrame = normalFrame ?? found.tiled
+            if let target = clearOfDock(tiled), frame.isClose(to: target) {
+                setFit(from: tiled, to: target, in: visibleFrame)
+            }
         }
         if let fit, fit.holds(frame) {
             // The dock can have a new size or edge.
@@ -86,27 +90,31 @@ nonisolated struct WindowHistory {
         hasGivenUp = retries > 1 || streak > 10
         guard !hasGivenUp else { return nil }
 
-        let isTile = DockGeometry.isTile(frame, in: visibleFrame)
         var destination = target
         if retries > 0, let lastMove {
             // An animation or the app itself put the window straight back.
             destination = lastMove.to
-        } else if fit?.holds(previous) == true, frame.size == previous?.size, let moved = frame.moved(into: room) {
-            // It was only dragged. Making it smaller each time would be a surprise.
-            fit = fitNextToDock(moved)
+        } else if isMoved, let moved = frame.moved(into: room) {
+            // Making it smaller each time it is dragged would be a surprise.
             destination = moved
-        } else if !isTile, !isStillAnimating, isZoomedAgain(from: previous, to: target) {
+        } else if !isStillAnimating, !DockGeometry.isTile(frame, in: visibleFrame),
+            isZoomedAgain(from: previous, to: target)
+        {
             let unzoomed = unzoomedFrame(in: room)
             fit = clearOfDock(unzoomed).map { Fit(tiled: unzoomed, fitted: $0) }
             destination = fit?.fitted ?? unzoomed
         } else {
-            fit = Fit(tiled: frame, fitted: target)
-            if isTile {
-                normalFrame = frame
-            }
+            setFit(from: frame, to: target, in: visibleFrame)
         }
         lastMove = Move(date: now, from: frame, to: destination, retries: retries, streak: streak)
         return destination
+    }
+
+    private mutating func setFit(from tiled: CGRect, to fitted: CGRect, in visibleFrame: CGRect) {
+        fit = Fit(tiled: tiled, fitted: fitted)
+        if DockGeometry.isTile(tiled, in: visibleFrame) {
+            normalFrame = tiled
+        }
     }
 
     /// Zooming a window that is clear of the dock makes it fill the screen again, because it does not

@@ -38,6 +38,15 @@ struct WindowHistoryTests {
         #expect(window.frame == CGRect(x: 55, y: 0, width: 701, height: 949))
     }
 
+    /// Both halves have the same size, so it can look as if the window was dragged.
+    @Test func tilingToTheOtherHalfAndBackFitsIt() {
+        var window = TestWindow(at: normal)
+        window.change(to: leftHalf)
+        window.change(to: leftHalf.offsetBy(dx: 756, dy: 0))
+        window.change(to: leftHalf)
+        #expect(window.frame == CGRect(x: 55, y: 0, width: 701, height: 949))
+    }
+
     @Test func aZoomedHalfReturnsToThatHalf() {
         var window = TestWindow(at: normal)
         window.change(to: leftHalf)
@@ -155,10 +164,14 @@ struct WindowHistoryTests {
         #expect(window.frame == moved)
     }
 
-    @Test func aFittedWindowDraggedUnderTheDockKeepsItsSize() {
+    @Test(arguments: [CGRect(x: 0, y: 0, width: 1512, height: 949), CGRect(x: 0, y: 0, width: 756, height: 949)])
+    func aWindowDraggedUnderTheDockKeepsItsSize(tiled: CGRect) {
         var window = TestWindow(at: normal)
-        window.change(to: filled)
-        window.change(to: fitted.offsetBy(dx: -55, dy: 0))
+        window.change(to: tiled)
+        let fitted = window.frame
+        for distance in [-55, 300, -55] as [CGFloat] {
+            window.change(to: fitted.offsetBy(dx: distance, dy: 0))
+        }
         #expect(window.frame == fitted)
         // Lower down, a part of it is off the screen, and it stays there.
         let dragged = fitted.offsetBy(dx: -55, dy: -8)
@@ -166,16 +179,19 @@ struct WindowHistoryTests {
         #expect(window.frame == dragged)
     }
 
-    @Test func aFittedWindowMovedToAnotherDisplayKeepsItsSize() {
+    /// The dock there can be at the same edge or at the other one.
+    @Test(arguments: [DockPosition.left, .right])
+    func aFittedWindowMovedToAnotherDisplayIsStillFitted(position: DockPosition) {
+        let room = CGRect(x: position == .left ? 1567 : 1512, y: 0, width: 1457, height: 949)
         var window = TestWindow(at: normal)
         window.change(to: filled)
         window.visibleFrame = filled.offsetBy(dx: 1512, dy: 0)
-        window.position = .right
+        window.position = position
         window.change(to: fitted.offsetBy(dx: 1512, dy: 0))
-        #expect(window.frame == CGRect(x: 1512, y: 0, width: 1457, height: 949))
-        window.reserved = 100
-        window.check()
-        #expect(window.frame == CGRect(x: 1512, y: 0, width: 1412, height: 949))
+        #expect(window.frame == room)
+        window.change(to: window.visibleFrame)
+        #expect(window.frame.size == normal.size)
+        #expect(room.contains(window.frame))
     }
 
     @Test func aWindowPutBackByItsAnimationIsMovedAgain() {
