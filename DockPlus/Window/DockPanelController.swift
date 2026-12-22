@@ -17,6 +17,7 @@ final class DockPanelController {
     private(set) var isRevealed = true
 
     private let panel: DockPanel
+    private let backdrop = NSVisualEffectView()
     private let layout: DockPanelLayout
     private let preferencesManager: PreferencesManager
     private var contentSize: CGSize = .zero
@@ -38,13 +39,9 @@ final class DockPanelController {
             defer: false
         )
 
-        let visualEffect = NSVisualEffectView()
-        visualEffect.material = .hudWindow
-        visualEffect.state = .active
-        visualEffect.blendingMode = .behindWindow
-        visualEffect.wantsLayer = true
-        visualEffect.layer?.cornerRadius = 16
-        visualEffect.layer?.masksToBounds = true
+        backdrop.material = .popover
+        backdrop.state = .active
+        backdrop.blendingMode = .behindWindow
 
         let hosting = NSHostingView(
             rootView: DockContainerView(
@@ -58,10 +55,10 @@ final class DockPanelController {
             ))
         // The panel follows the size reported by the view, not Auto Layout.
         hosting.sizingOptions = []
-        hosting.frame = visualEffect.bounds
+        hosting.frame = backdrop.bounds
         hosting.autoresizingMask = [.width, .height]
-        visualEffect.addSubview(hosting)
-        panel.contentView = visualEffect
+        backdrop.addSubview(hosting)
+        panel.contentView = backdrop
     }
 
     func update(screen: NSScreen) {
@@ -106,7 +103,9 @@ final class DockPanelController {
 
     private func contentSizeDidChange(_ size: CGSize) {
         contentSize = size
+        backdrop.maskImage = .roundedMask(radius: DockGeometry.cornerRadius(for: size))
         reposition()
+        panel.invalidateShadow()
     }
 
     private func reposition() {
@@ -129,5 +128,20 @@ final class DockPanelController {
         } completionHandler: {
             MainActor.assumeIsolated { completion?() }
         }
+    }
+}
+
+extension NSImage {
+    /// A stretchable mask that also shapes the window shadow, which a layer corner radius does not.
+    fileprivate static func roundedMask(radius: CGFloat) -> NSImage {
+        let side = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 }

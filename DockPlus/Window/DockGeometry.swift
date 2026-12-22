@@ -5,7 +5,9 @@ nonisolated enum DockGeometry {
     static let screenMargin: CGFloat = 8
     static let itemSpacing: CGFloat = 2
     static let itemPadding: CGFloat = 10
+    static let itemThicknessPadding: CGFloat = 18
     static let endPadding: CGFloat = 10
+    static let sidePadding: CGFloat = 4
     static let separatorLength: CGFloat = 13
     static let minimumIconSize: CGFloat = 16
 
@@ -28,6 +30,11 @@ nonisolated enum DockGeometry {
         return CGFloat(max(children - 1, 0)) * itemSpacing
             + (hasSeparator ? separatorLength : 0)
             + 2 * endPadding
+    }
+
+    /// Half the panel's thickness at most, so docks with small icons become a pill.
+    static func cornerRadius(for size: CGSize) -> CGFloat {
+        min(24, min(size.width, size.height) / 2)
     }
 
     static func availableLength(in visibleFrame: CGRect, isVertical: Bool) -> CGFloat {

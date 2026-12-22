@@ -8,17 +8,17 @@ struct DockItemView: View {
     let action: () -> Void
 
     @State private var isHovering = false
-    @State private var bounceOffset: CGFloat = 0
+    @State private var bounceCount = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var length: CGFloat { iconSize + DockGeometry.itemPadding }
-    private var thickness: CGFloat { iconSize + 18 }
-    private var dotSize: CGFloat { item.isActive ? 5 : 3 }
+    private var thickness: CGFloat { iconSize + DockGeometry.itemThicknessPadding }
 
     var body: some View {
         // The running indicator sits on the screen-edge side of the icon.
         let stack = isVertical
-            ? AnyLayout(HStackLayout(spacing: 2))
-            : AnyLayout(VStackLayout(spacing: 2))
+            ? AnyLayout(HStackLayout(spacing: 3))
+            : AnyLayout(VStackLayout(spacing: 3))
 
         stack {
             if isVertical { indicator }
@@ -27,45 +27,46 @@ struct DockItemView: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: iconSize, height: iconSize)
-                .scaleEffect(isHovering ? 1.15 : 1.0)
-                .offset(y: bounceOffset)
-                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: bounceOffset)
-                .animation(.easeInOut(duration: 0.15), value: isHovering)
+                .scaleEffect(isHovering && !reduceMotion ? 1.08 : 1)
+                .keyframeAnimator(initialValue: 0, trigger: bounceCount) { content, lift in
+                    content.offset(x: isVertical ? lift : 0, y: isVertical ? 0 : -lift)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        CubicKeyframe(8, duration: 0.18)
+                        CubicKeyframe(0, duration: 0.18)
+                        CubicKeyframe(5, duration: 0.15)
+                        CubicKeyframe(0, duration: 0.15)
+                    }
+                }
 
             if !isVertical { indicator }
         }
         .frame(width: isVertical ? thickness : length, height: isVertical ? length : thickness)
+        .background(isHovering ? Theme.stateHover : .clear, in: .rect(cornerRadius: Theme.radiusSM))
         .contentShape(Rectangle())
-        .onHover { hovering in
-            isHovering = hovering
-        }
-        .onTapGesture {
-            action()
-        }
+        .animation(Theme.hover, value: isHovering)
+        .onHover { isHovering = $0 }
+        .onTapGesture(perform: action)
         .help(item.name)
-        .onChange(of: item.isLaunching) { _, launching in
-            if launching {
-                startBounce()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.name)
+        .accessibilityValue(item.isRunning ? "Running" : "")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, action)
+        .onChange(of: item.isLaunching) { _, isLaunching in
+            if isLaunching && !reduceMotion {
+                bounceCount += 1
             }
         }
     }
 
+    /// A dot for running apps, stretched to a pill for the active one.
     private var indicator: some View {
-        Circle()
-            .fill(Color.white)
-            .frame(width: dotSize, height: dotSize)
-            .frame(width: 5, height: 5)
+        let pillLength: CGFloat = item.isActive ? 12 : 3
+        return Capsule()
+            .fill(item.isActive ? Theme.onSurface : Theme.onSurfaceVariant)
+            .frame(width: isVertical ? 3 : pillLength, height: isVertical ? pillLength : 3)
             .opacity(item.isRunning ? 1 : 0)
-    }
-
-    private func startBounce() {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.3).repeatCount(3)) {
-            bounceOffset = -12
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            withAnimation {
-                bounceOffset = 0
-            }
-        }
+            .animation(reduceMotion ? nil : Theme.move, value: item.isActive)
     }
 }

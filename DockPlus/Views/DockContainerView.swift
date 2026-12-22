@@ -6,6 +6,7 @@ struct DockContainerView: View {
     let preferencesManager: PreferencesManager
     let layout: DockPanelLayout
     let onSizeChange: (CGSize) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isVertical: Bool { preferencesManager.dockPosition.isVertical }
 
@@ -39,6 +40,14 @@ struct DockContainerView: View {
         .fixedSize()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { onSizeChange($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            GeometryReader { proxy in
+                let shape = RoundedRectangle(
+                    cornerRadius: DockGeometry.cornerRadius(for: proxy.size), style: .circular)
+                shape.fill(Theme.overlay)
+                shape.strokeBorder(Theme.outline)
+            }
+        }
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
             handleFinderDrop(providers)
         }
@@ -65,7 +74,8 @@ struct DockContainerView: View {
                     of: [UTType.text],
                     delegate: PinnedItemDropDelegate(
                         targetItem: item,
-                        viewModel: viewModel
+                        viewModel: viewModel,
+                        reduceMotion: reduceMotion
                     )
                 )
                 .contextMenu { contextMenu(for: item) }
@@ -86,7 +96,7 @@ struct DockContainerView: View {
             }
         }
         .padding(isVertical ? .vertical : .horizontal, DockGeometry.endPadding)
-        .padding(isVertical ? .horizontal : .vertical, 4)
+        .padding(isVertical ? .horizontal : .vertical, DockGeometry.sidePadding)
     }
 
     @ViewBuilder
@@ -129,6 +139,7 @@ struct DockContainerView: View {
 struct PinnedItemDropDelegate: DropDelegate {
     let targetItem: DockItem
     let viewModel: DockViewModel
+    let reduceMotion: Bool
 
     func performDrop(info: DropInfo) -> Bool {
         viewModel.draggedItemID = nil
@@ -137,7 +148,7 @@ struct PinnedItemDropDelegate: DropDelegate {
 
     func dropEntered(info: DropInfo) {
         guard let draggedId = viewModel.draggedItemID, draggedId != targetItem.id else { return }
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(reduceMotion ? nil : Theme.move) {
             viewModel.reorderPinned(draggedId: draggedId, targetId: targetItem.id)
         }
     }
