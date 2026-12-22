@@ -7,18 +7,31 @@ final class PreferencesManager {
     private var screenPositions: [String: String]
     private(set) var autoHideEnabled: Bool
     private(set) var launchAtLogin: Bool
-    private(set) var iconSize: Double
+    /// The user's own icon size, or nil to follow the native Dock.
+    private(set) var customIconSize: Double?
+    private var nativeIconSize: Double
+
+    var iconSize: Double { customIconSize ?? nativeIconSize }
 
     /// Called after a preference that affects the dock panels changes.
     @ObservationIgnored var onChange: (() -> Void)?
+
+    @ObservationIgnored private let nativeDock = UserDefaults(suiteName: "com.apple.dock")
+    @ObservationIgnored private var nativeDockObservation: NSKeyValueObservation?
 
     init() {
         let defaults = UserDefaults.standard
         screenPositions = defaults.dictionary(forKey: "screenPositions") as? [String: String] ?? [:]
         autoHideEnabled = defaults.bool(forKey: "autoHideEnabled")
-        let savedIconSize = defaults.double(forKey: "iconSize")
-        iconSize = savedIconSize > 0 ? savedIconSize : 48
+        customIconSize = defaults.object(forKey: "customIconSize") as? Double
+        nativeIconSize = nativeDock?.tilesize ?? UserDefaults.defaultTileSize
         launchAtLogin = SMAppService.mainApp.status == .enabled
+
+        // Also reports changes made in System Settings.
+        nativeDockObservation = nativeDock?.observe(\.tilesize) { [weak self] dock, _ in
+            let size = dock.tilesize
+            DispatchQueue.main.async { self?.nativeIconSize = size }
+        }
     }
 
     /// The dock's edge on `screen`, or nil when it is off there.
@@ -43,9 +56,9 @@ final class PreferencesManager {
         return saved.flatMap(DockPosition.init(rawValue:)) ?? .left
     }
 
-    func setIconSize(_ size: Double) {
-        iconSize = size
-        save(size, forKey: "iconSize")
+    func setCustomIconSize(_ size: Double?) {
+        customIconSize = size
+        save(size, forKey: "customIconSize")
     }
 
     func setAutoHide(_ enabled: Bool) {
@@ -53,7 +66,7 @@ final class PreferencesManager {
         save(enabled, forKey: "autoHideEnabled")
     }
 
-    private func save(_ value: Any, forKey key: String) {
+    private func save(_ value: Any?, forKey key: String) {
         UserDefaults.standard.set(value, forKey: key)
         onChange?()
     }
@@ -69,5 +82,16 @@ final class PreferencesManager {
         } catch {
             print("Failed to update launch at login: \(error)")
         }
+    }
+}
+
+nonisolated extension UserDefaults {
+    fileprivate static let defaultTileSize = 52.0
+
+    /// The native Dock's icon size. Key-value observing needs the name of the saved key.
+    @objc fileprivate dynamic var tilesize: Double {
+        let size = double(forKey: "tilesize").rounded()
+        guard size > 0 else { return Self.defaultTileSize }
+        return min(max(size, DockGeometry.iconSizes.lowerBound), DockGeometry.iconSizes.upperBound)
     }
 }

@@ -7,6 +7,8 @@ struct DockContainerView: View {
     let layout: DockPanelLayout
     let onSizeChange: (CGSize) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var colorScheme
 
     private var isVertical: Bool { layout.position.isVertical }
 
@@ -40,14 +42,6 @@ struct DockContainerView: View {
         .fixedSize()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { onSizeChange($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            GeometryReader { proxy in
-                let shape = RoundedRectangle(
-                    cornerRadius: DockGeometry.cornerRadius(for: proxy.size), style: .circular)
-                shape.fill(Theme.overlay)
-                shape.strokeBorder(Theme.outline)
-            }
-        }
         .contentShape(Rectangle())
         .contextMenu { preferencesButton }
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
@@ -57,13 +51,14 @@ struct DockContainerView: View {
 
     private func items(pinned: [DockItem], running: [DockItem], iconSize: Double) -> some View {
         let stack = isVertical
-            ? AnyLayout(VStackLayout(spacing: DockGeometry.itemSpacing))
-            : AnyLayout(HStackLayout(spacing: DockGeometry.itemSpacing))
+            ? AnyLayout(VStackLayout(spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
 
         return stack {
             ForEach(pinned) { item in
                 DockItemView(
-                    item: item, icon: viewModel.icon(for: item),
+                    item: item,
+                    icon: viewModel.icon(for: item, scale: displayScale, colorScheme: colorScheme),
                     iconSize: iconSize, position: layout.position
                 ) {
                     viewModel.activateApp(item)
@@ -84,12 +79,13 @@ struct DockContainerView: View {
             }
 
             if !pinned.isEmpty && !running.isEmpty {
-                SeparatorView(isVertical: isVertical, length: iconSize)
+                SeparatorView(isVertical: isVertical, iconSize: iconSize)
             }
 
             ForEach(running) { item in
                 DockItemView(
-                    item: item, icon: viewModel.icon(for: item),
+                    item: item,
+                    icon: viewModel.icon(for: item, scale: displayScale, colorScheme: colorScheme),
                     iconSize: iconSize, position: layout.position
                 ) {
                     viewModel.activateApp(item)
@@ -97,8 +93,7 @@ struct DockContainerView: View {
                 .contextMenu { contextMenu(for: item) }
             }
         }
-        .padding(isVertical ? .vertical : .horizontal, DockGeometry.endPadding)
-        .padding(isVertical ? .horizontal : .vertical, DockGeometry.sidePadding)
+        .padding(isVertical ? .vertical : .horizontal, DockGeometry.endPadding(iconSize: iconSize))
     }
 
     @ViewBuilder

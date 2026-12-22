@@ -5,6 +5,14 @@ struct DockGeometryTests {
     private let left = CGRect(x: -1920, y: 0, width: 1920, height: 1080)
     private let main = CGRect(x: 0, y: 0, width: 1512, height: 982)
 
+    /// The size of the native Dock with four items and a separator, measured on macOS 26.
+    @Test(arguments: [(24, 38, 128), (35, 49, 171), (47, 61, 225), (48, 68, 248), (64, 84, 319), (96, 116, 461)] as [(CGFloat, CGFloat, CGFloat)])
+    func matchesTheNativeDock(iconSize: CGFloat, thickness: CGFloat, length: CGFloat) {
+        #expect(DockGeometry.thickness(iconSize: iconSize) == thickness)
+        let own = DockGeometry.dockLength(iconSize: iconSize, itemCount: 4, hasSeparator: true)
+        #expect(abs(own - length) <= 1)
+    }
+
     @Test func keepsPreferredIconSizeWhenItFits() {
         #expect(DockGeometry.fittedIconSize(preferred: 48, itemCount: 5, hasSeparator: true, availableLength: 1000) == 48)
         #expect(DockGeometry.fittedIconSize(preferred: 48, itemCount: 0, hasSeparator: false, availableLength: 1000) == 48)
@@ -19,21 +27,21 @@ struct DockGeometryTests {
 
     @Test func iconsNeverShrinkBelowTheMinimum() {
         let size = DockGeometry.fittedIconSize(preferred: 48, itemCount: 500, hasSeparator: false, availableLength: 1000)
-        #expect(size == DockGeometry.minimumIconSize)
+        #expect(size == 16)
     }
 
     @Test func panelIsCentredOnItsOwnScreen() {
         let vertical = DockGeometry.panelFrame(
             contentSize: CGSize(width: 70, height: 400), visibleFrame: left, position: .left)
-        #expect(vertical == CGRect(x: -1912, y: 340, width: 70, height: 400))
+        #expect(vertical == CGRect(x: -1915, y: 340, width: 70, height: 400))
 
         let bottom = DockGeometry.panelFrame(
             contentSize: CGSize(width: 400, height: 70), visibleFrame: main, position: .bottom)
-        #expect(bottom == CGRect(x: 556, y: 8, width: 400, height: 70))
+        #expect(bottom == CGRect(x: 556, y: 5, width: 400, height: 70))
 
         let right = DockGeometry.panelFrame(
             contentSize: CGSize(width: 70, height: 400), visibleFrame: left, position: .right)
-        #expect(right == CGRect(x: -78, y: 340, width: 70, height: 400))
+        #expect(right == CGRect(x: -75, y: 340, width: 70, height: 400))
     }
 
     @Test(arguments: DockPosition.allCases) func hiddenPanelStaysOnItsOwnScreen(position: DockPosition) {

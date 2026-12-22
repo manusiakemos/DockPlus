@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 @Observable
 final class DockViewModel {
@@ -8,7 +9,7 @@ final class DockViewModel {
     /// Shared by every display's dock so a pin can be dragged between them.
     var draggedItemID: String?
 
-    @ObservationIgnored private var iconCache: [String: NSImage] = [:]
+    @ObservationIgnored private var iconCache: [String: Image] = [:]
 
     var dockItems: [DockItem] {
         var items: [DockItem] = []
@@ -17,7 +18,6 @@ final class DockViewModel {
             pinned.isLaunching = runningAppsService.launchingBundleIDs.contains(pinned.id)
             if runningAppsService.runningApps.contains(where: { $0.bundleIdentifier == pinned.id }) {
                 pinned.isRunning = true
-                pinned.isActive = pinned.id == runningAppsService.activeBundleID
             }
             items.append(pinned)
         }
@@ -36,8 +36,7 @@ final class DockViewModel {
                     name: app.localizedName ?? "Unknown",
                     bundlePath: bundleURL.path,
                     isPinned: false,
-                    isRunning: true,
-                    isActive: bundleId == runningAppsService.activeBundleID
+                    isRunning: true
                 ))
         }
 
@@ -52,12 +51,24 @@ final class DockViewModel {
         dockItems.filter { !$0.isPinned && $0.isRunning }
     }
 
-    func icon(for item: DockItem) -> NSImage {
-        if let cached = iconCache[item.id] { return cached }
+    /// The 128 pt bitmap of the app icon, which the native Dock uses at every size. SwiftUI would
+    /// replace an `NSImage` with a smaller version of the icon that looks soft.
+    func icon(for item: DockItem, scale: CGFloat, colorScheme: ColorScheme) -> Image {
+        let key = "\(item.id) \(scale) \(colorScheme)"
+        if let cached = iconCache[key] { return cached }
+
         let icon = NSWorkspace.shared.icon(forFile: item.bundlePath)
-        icon.size = NSSize(width: 48, height: 48)
-        iconCache[item.id] = icon
-        return icon
+        var image = Image(nsImage: icon)
+        NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+            var frame = CGRect(x: 0, y: 0, width: 128, height: 128)
+            let transform = NSAffineTransform()
+            transform.scale(by: scale)
+            if let bitmap = icon.cgImage(forProposedRect: &frame, context: nil, hints: [.ctm: transform]) {
+                image = Image(decorative: bitmap, scale: scale)
+            }
+        }
+        iconCache[key] = image
+        return image
     }
 
     func activateApp(_ item: DockItem) {

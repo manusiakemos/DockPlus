@@ -10,14 +10,12 @@ enum Theme {
     static let surfaceContainer = dynamic(light: 0xF8F9FC, dark: 0x18191D)
     static let onSurface = dynamic(light: 0x121317, dark: 0xF8F9FC)
     static let onSurfaceVariant = dynamic(light: 0x45474D, dark: 0xB2BBC5)
-    static let outline = dynamic(light: 0x212226, dark: 0xE6EAF0, lightAlpha: 0.12, darkAlpha: 0.12)
     static let outlineVariant = dynamic(light: 0x212226, dark: 0xE6EAF0, lightAlpha: 0.06, darkAlpha: 0.06)
     static let primary = dynamic(light: 0x121317, dark: 0xFFFFFF)
     static let onPrimary = dynamic(light: 0xFFFFFF, dark: 0x121317)
     static let primaryHover = dynamic(light: 0x2F3034, dark: 0xE6EAF0)
     static let secondary = dynamic(light: 0xB7BFD9, dark: 0xB7BFD9, lightAlpha: 0.1, darkAlpha: 0.2)
     static let stateHover = dynamic(light: 0x212226, dark: 0xE6EAF0, lightAlpha: 0.04, darkAlpha: 0.06)
-    static let overlay = dynamic(light: 0xFFFFFF, dark: 0x121317, lightAlpha: 0.72, darkAlpha: 0.72)
     static let accentBlue = Color(nsColor: rgb(0x3279F9))
 
     private static func dynamic(
@@ -46,7 +44,6 @@ enum Theme {
     static let spaceSM: CGFloat = 8
     static let spaceMD: CGFloat = 16
     static let spaceLG: CGFloat = 24
-    static let radiusSM: CGFloat = 8
     static let radiusLG: CGFloat = 24
 
     // MARK: Motion

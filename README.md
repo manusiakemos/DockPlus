@@ -8,13 +8,14 @@ A second dock for macOS, for multi-monitor setups where only one screen gets the
 ## Features
 
 - **A dock per screen** - Every extra screen gets its own dock, including newly plugged-in ones. The main display keeps the native Dock
+- **Looks like the native Dock** - Same size, spacing and glass, and it follows the icon size set in System Settings
 - **Fits the screen** - Icons shrink when the app list is longer than the screen, and very long lists scroll
 - **Position per screen** - Left, bottom, right or off, chosen separately for each screen
 - **Pinned apps** - Pin/unpin apps, reorder via drag-and-drop, drag `.app` files from Finder to pin
-- **Running apps** - Shows all running apps with active indicator dots
+- **Running apps** - Shows all running apps with indicator dots
 - **Auto-hide** - Dock hides when mouse moves away, reappears at screen edge
-- **Resizable icons** - Adjustable icon size (24-64px)
-- **Light and dark** - Monochrome translucent look that follows the system appearance
+- **Resizable icons** - Or choose your own icon size (16-128px)
+- **Light and dark** - Follows the system appearance
 - **Context menu** - Right-click to pin/unpin, show in Finder, or quit apps
 - **Launch bounce** - Pinned icons bounce when their app launches
 - **Launch at login** - Optional auto-start via SMAppService
@@ -57,7 +58,7 @@ Alternatively, open `DockPlus.xcodeproj` in Xcode and run (Cmd+R).
 2. The dock appears on the left of every screen except the main display. With a single screen, pick a position in Preferences to show it
 3. Open **Preferences** by right-clicking the dock, from the menu bar icon, or by opening DockPlus again:
    - **Screens** - Choose Off, Left, Bottom or Right for each screen
-   - **Icon size** - Slider from 24px to 64px
+   - **Match the Dock** - Turn off to choose your own icon size
    - **Auto-hide** - Toggle automatic hiding
    - **Launch at login** - Start automatically on login
    - **Updates** - Check for and install new versions automatically
