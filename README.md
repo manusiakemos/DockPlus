@@ -8,7 +8,7 @@ A second dock for macOS that shows on every screen, for multi-monitor setups whe
 ## Features
 
 - **Every screen** - The dock appears on all connected screens, including newly plugged-in ones; turn off any screen in Preferences
-- **Fits the screen** - Icons shrink when the app list is longer than the screen
+- **Fits the screen** - Icons shrink when the app list is longer than the screen, and very long lists scroll
 - **Dock position** - Bottom or left side of screen
 - **Pinned apps** - Pin/unpin apps, reorder via drag-and-drop, drag `.app` files from Finder to pin
 - **Running apps** - Shows all running apps with active indicator dots

@@ -12,19 +12,45 @@ struct DockContainerView: View {
     var body: some View {
         let pinnedItems = viewModel.pinnedItems
         let runningItems = viewModel.runningOnlyItems
+        let itemCount = pinnedItems.count + runningItems.count
         let hasSeparator = !pinnedItems.isEmpty && !runningItems.isEmpty
         let iconSize = DockGeometry.fittedIconSize(
             preferred: preferencesManager.iconSize,
-            itemCount: pinnedItems.count + runningItems.count,
+            itemCount: itemCount,
             hasSeparator: hasSeparator,
             availableLength: layout.availableLength
         )
+        let length = DockGeometry.dockLength(
+            iconSize: iconSize, itemCount: itemCount, hasSeparator: hasSeparator)
+
+        Group {
+            if length > layout.availableLength {
+                ScrollView(isVertical ? .vertical : .horizontal, showsIndicators: false) {
+                    items(pinned: pinnedItems, running: runningItems, iconSize: iconSize)
+                }
+                .frame(
+                    width: isVertical ? nil : layout.availableLength,
+                    height: isVertical ? layout.availableLength : nil
+                )
+            } else {
+                items(pinned: pinnedItems, running: runningItems, iconSize: iconSize)
+            }
+        }
+        .fixedSize()
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSizeChange($0) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
+            handleFinderDrop(providers)
+        }
+    }
+
+    private func items(pinned: [DockItem], running: [DockItem], iconSize: Double) -> some View {
         let stack = isVertical
             ? AnyLayout(VStackLayout(spacing: DockGeometry.itemSpacing))
             : AnyLayout(HStackLayout(spacing: DockGeometry.itemSpacing))
 
-        stack {
-            ForEach(pinnedItems) { item in
+        return stack {
+            ForEach(pinned) { item in
                 DockItemView(
                     item: item, icon: viewModel.icon(for: item),
                     iconSize: iconSize, isVertical: isVertical
@@ -45,11 +71,11 @@ struct DockContainerView: View {
                 .contextMenu { contextMenu(for: item) }
             }
 
-            if hasSeparator {
+            if !pinned.isEmpty && !running.isEmpty {
                 SeparatorView(isVertical: isVertical, length: iconSize)
             }
 
-            ForEach(runningItems) { item in
+            ForEach(running) { item in
                 DockItemView(
                     item: item, icon: viewModel.icon(for: item),
                     iconSize: iconSize, isVertical: isVertical
@@ -61,12 +87,6 @@ struct DockContainerView: View {
         }
         .padding(isVertical ? .vertical : .horizontal, DockGeometry.endPadding)
         .padding(isVertical ? .horizontal : .vertical, 4)
-        .fixedSize()
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSizeChange($0) }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
-            handleFinderDrop(providers)
-        }
     }
 
     @ViewBuilder

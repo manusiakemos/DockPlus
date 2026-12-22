@@ -83,7 +83,10 @@ final class DockPanelController {
             panel.setFrame(DockGeometry.hiddenFrame(for: target, isVertical: isVertical), display: false)
         }
         panel.orderFrontRegardless()
-        animate(to: target, alpha: 1, timing: .easeOut)
+        animate(to: target, alpha: 1, timing: .easeOut) { [weak self] in
+            // The animation overrides any resize that happened while it ran.
+            self?.reposition()
+        }
     }
 
     func hide() {

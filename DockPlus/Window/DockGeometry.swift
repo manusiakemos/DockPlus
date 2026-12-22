@@ -48,6 +48,20 @@ nonisolated enum DockGeometry {
         frame.offsetBy(dx: isVertical ? -screenMargin : 0, dy: isVertical ? 0 : -screenMargin)
     }
 
+    /// Whether the pointer is close enough to keep the dock open. The area reaches the screen edge,
+    /// because the native Dock can sit between that edge and the panel.
+    static func isNear(_ point: CGPoint, panelFrame: CGRect, screenFrame: CGRect, isVertical: Bool) -> Bool {
+        var area = panelFrame.insetBy(dx: -20, dy: -20)
+        if isVertical {
+            area.size.width = area.maxX - screenFrame.minX
+            area.origin.x = screenFrame.minX
+        } else {
+            area.size.height = area.maxY - screenFrame.minY
+            area.origin.y = screenFrame.minY
+        }
+        return screenFrame.contains(point) && area.contains(point)
+    }
+
     /// Whether the pointer touches the dock's edge of `screenFrame`. The pointer passes straight
     /// through an edge shared with another display, so that edge gets a wider band.
     static func isAtEdge(

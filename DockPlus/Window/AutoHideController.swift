@@ -46,26 +46,31 @@ final class AutoHideController {
 
     private func handleMouseMoved() {
         let pointer = NSEvent.mouseLocation
-        let screenFrames = NSScreen.screens.map(\.frame)
-        let isVertical = preferencesManager.dockPosition.isVertical
-
         for panel in panels {
             if panel.isRevealed {
-                if isPointer(pointer, near: panel) {
+                if keepsOpen(panel, pointer: pointer) {
                     cancelHide(ObjectIdentifier(panel))
                 } else {
                     scheduleHide(panel)
                 }
-            } else if DockGeometry.isAtEdge(
-                pointer, screenFrame: panel.screen.frame, allScreenFrames: screenFrames, isVertical: isVertical)
-            {
+            } else if isAtEdge(of: panel, pointer: pointer) {
                 panel.reveal()
             }
         }
     }
 
-    private func isPointer(_ pointer: NSPoint, near panel: DockPanelController) -> Bool {
-        panel.screen.frame.contains(pointer) && panel.frame.insetBy(dx: -20, dy: -20).contains(pointer)
+    private func isAtEdge(of panel: DockPanelController, pointer: NSPoint) -> Bool {
+        DockGeometry.isAtEdge(
+            pointer, screenFrame: panel.screen.frame, allScreenFrames: NSScreen.screens.map(\.frame),
+            isVertical: preferencesManager.dockPosition.isVertical)
+    }
+
+    /// The edge counts even away from the panel; otherwise the dock would hide and reveal in a loop there.
+    private func keepsOpen(_ panel: DockPanelController, pointer: NSPoint) -> Bool {
+        isAtEdge(of: panel, pointer: pointer)
+            || DockGeometry.isNear(
+                pointer, panelFrame: panel.frame, screenFrame: panel.screen.frame,
+                isVertical: preferencesManager.dockPosition.isVertical)
     }
 
     private func scheduleHide(_ panel: DockPanelController) {
@@ -76,7 +81,7 @@ final class AutoHideController {
                 guard let self else { return }
                 self.hideTimers[id] = nil
                 // Global monitors do not report movement over our own panel, so check again.
-                guard let panel, !self.isPointer(NSEvent.mouseLocation, near: panel) else { return }
+                guard let panel, !self.keepsOpen(panel, pointer: NSEvent.mouseLocation) else { return }
                 panel.hide()
             }
         }

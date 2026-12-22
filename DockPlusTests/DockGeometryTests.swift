@@ -52,6 +52,21 @@ struct DockGeometryTests {
         #expect(!atMainEdge(0, 1050))
     }
 
+    @Test func pointerOverTheNativeDockKeepsThePanelOpen() {
+        // A 70 pt native Dock pushes the panel up, leaving the pointer below it.
+        let visible = CGRect(x: 0, y: 70, width: 1512, height: 880)
+        let panel = DockGeometry.panelFrame(
+            contentSize: CGSize(width: 400, height: 70), visibleFrame: visible, isVertical: false)
+        func isNear(_ x: CGFloat, _ y: CGFloat) -> Bool {
+            DockGeometry.isNear(
+                CGPoint(x: x, y: y), panelFrame: panel, screenFrame: main, isVertical: false)
+        }
+        #expect(isNear(756, 1))
+        #expect(isNear(756, 100))
+        #expect(!isNear(756, 200))
+        #expect(!isNear(100, 100))
+    }
+
     @Test func outerEdgeUsesTheNarrowBand() {
         func atLeftEdge(_ x: CGFloat) -> Bool {
             DockGeometry.isAtEdge(
