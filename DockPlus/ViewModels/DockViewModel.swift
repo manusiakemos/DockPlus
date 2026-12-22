@@ -14,6 +14,7 @@ final class DockViewModel {
         var items: [DockItem] = []
 
         for var pinned in pinnedAppsStore.pinnedApps {
+            pinned.isLaunching = runningAppsService.launchingBundleIDs.contains(pinned.id)
             if runningAppsService.runningApps.contains(where: { $0.bundleIdentifier == pinned.id }) {
                 pinned.isRunning = true
                 pinned.isActive = pinned.id == runningAppsService.activeBundleID

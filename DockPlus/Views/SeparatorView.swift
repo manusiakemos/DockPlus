@@ -6,7 +6,7 @@ struct SeparatorView: View {
 
     var body: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.3))
+            .fill(Theme.outline)
             .frame(width: isVertical ? length : 1, height: isVertical ? 1 : length)
             .frame(
                 width: isVertical ? nil : DockGeometry.separatorLength,

@@ -10,6 +10,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var preferencesWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Theme.registerFonts()
+
         let dockManager = DockManager(
             viewModel: viewModel,
             screenManager: screenManager,
@@ -37,14 +39,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             screenManager: screenManager
         )
 
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 380, height: 360),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
+        // The hosting controller keeps the window as tall as the view, e.g. when a display is added.
+        let hosting = NSHostingController(rootView: view)
+        hosting.sizingOptions = .preferredContentSize
+        let window = NSWindow(contentViewController: hosting)
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.title = "DockPlus Preferences"
-        window.contentView = NSHostingView(rootView: view)
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
         window.center()
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)

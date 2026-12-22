@@ -14,9 +14,9 @@ A second dock for macOS that shows on every screen, for multi-monitor setups whe
 - **Running apps** - Shows all running apps with active indicator dots
 - **Auto-hide** - Dock hides when mouse moves away, reappears at screen edge
 - **Resizable icons** - Adjustable icon size (24-64px)
-- **Native look** - Vibrancy blur background matching macOS aesthetic
+- **Light and dark** - Monochrome translucent look that follows the system appearance
 - **Context menu** - Right-click to pin/unpin, show in Finder, or quit apps
-- **Launch bounce** - Spring animation when apps are launching
+- **Launch bounce** - Pinned icons bounce when their app launches
 - **Launch at login** - Optional auto-start via SMAppService
 - **Menu bar app** - Runs as a menu bar app, doesn't appear in its own dock
 
@@ -84,4 +84,4 @@ AppDelegate
 
 ## License
 
-MIT
+MIT. The bundled Google Sans Flex font is licensed under the [SIL Open Font License 1.1](DockPlus/Resources/Fonts/GoogleSansFlex-OFL.txt).

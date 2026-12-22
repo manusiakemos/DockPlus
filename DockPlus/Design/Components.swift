@@ -1,0 +1,150 @@
+import SwiftUI
+
+struct Card<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.spaceMD) {
+            Text(title)
+                .textStyle(Theme.heading)
+                .foregroundStyle(Theme.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            content
+        }
+        .padding(Theme.spaceLG)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surfaceContainer, in: .rect(cornerRadius: Theme.radiusLG))
+    }
+}
+
+/// A label with optional detail text on the left and a control on the right.
+struct SettingRow<Control: View>: View {
+    let title: String
+    var detail: String?
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(spacing: Theme.spaceMD) {
+            SettingLabel(title: title, detail: detail)
+            Spacer(minLength: 0)
+            control
+        }
+    }
+}
+
+struct SettingLabel: View {
+    let title: String
+    var detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .textStyle(Theme.body)
+                .foregroundStyle(Theme.onSurface)
+            if let detail {
+                Text(detail)
+                    .textStyle(Theme.caption)
+                    .foregroundStyle(Theme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+struct SettingToggle: View {
+    let title: String
+    var detail: String?
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            SettingLabel(title: title, detail: detail)
+        }
+        .toggleStyle(PillToggleStyle())
+    }
+}
+
+private struct PillToggleStyle: ToggleStyle {
+    @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(spacing: Theme.spaceMD) {
+                configuration.label
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(configuration.isOn ? Theme.primary : Theme.trackOff)
+                    .frame(width: 40, height: 24)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle()
+                            .fill(configuration.isOn ? Theme.onPrimary : Theme.surface)
+                            .padding(3)
+                    }
+                    .focusRing(isFocused, in: Capsule())
+                    .animation(reduceMotion ? nil : Theme.move, value: configuration.isOn)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
+    }
+}
+
+/// Segmented control: the selected segment is a raised pill.
+struct SegmentedPills<Value: Hashable>: View {
+    let label: String
+    let options: [(value: Value, title: String)]
+    @Binding var selection: Value
+
+    @FocusState private var focused: Value?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: Theme.spaceXS) {
+            ForEach(options, id: \.value) { option in
+                let isSelected = option.value == selection
+                Button {
+                    selection = option.value
+                } label: {
+                    Text(option.title)
+                        .textStyle(Theme.body)
+                        .foregroundStyle(isSelected ? Theme.onSurface : Theme.onSurfaceVariant)
+                        .padding(.horizontal, Theme.spaceMD)
+                        .frame(height: 28)
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(Theme.surface)
+                                    .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .focused($focused, equals: option.value)
+                .focusEffectDisabled()
+                .focusRing(focused == option.value, in: Capsule())
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(Theme.spaceXS)
+        .background(Theme.secondary, in: .capsule)
+        .overlay(Capsule().strokeBorder(Theme.outlineVariant))
+        .animation(reduceMotion ? nil : Theme.move, value: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}
+
+extension View {
+    func focusRing(_ isVisible: Bool, in shape: some InsettableShape) -> some View {
+        overlay(shape.inset(by: -3).stroke(Theme.accentBlue, lineWidth: 2).opacity(isVisible ? 1 : 0))
+    }
+}
