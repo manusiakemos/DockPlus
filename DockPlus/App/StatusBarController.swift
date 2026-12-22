@@ -1,50 +1,55 @@
 import AppKit
 
 final class StatusBarController: NSObject {
-    private let statusItem: NSStatusItem
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let updateItem = NSMenuItem(title: "", action: #selector(checkForUpdates), keyEquivalent: "")
+    private let updater: AppUpdater
     private let onPreferences: () -> Void
 
-    init(onPreferences: @escaping () -> Void) {
+    init(updater: AppUpdater, onPreferences: @escaping () -> Void) {
+        self.updater = updater
         self.onPreferences = onPreferences
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-
         super.init()
 
-        if let button = statusItem.button {
-            button.image = NSImage(
-                systemSymbolName: "dock.rectangle",
-                accessibilityDescription: "DockPlus"
-            )
-        }
-
         setupMenu()
+        showAvailableVersion()
+        updater.onAvailableVersionChange = { [weak self] in self?.showAvailableVersion() }
     }
 
     private func setupMenu() {
         let menu = NSMenu()
 
-        let prefsItem = NSMenuItem(
-            title: "Preferences...",
-            action: #selector(openPreferences),
-            keyEquivalent: ","
-        )
+        let prefsItem = NSMenuItem(title: "Preferences…", action: #selector(openPreferences), keyEquivalent: ",")
         prefsItem.target = self
         menu.addItem(prefsItem)
 
-        menu.addItem(NSMenuItem.separator())
+        updateItem.target = self
+        menu.addItem(updateItem)
+
+        menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
-            title: "Quit DockPlus",
-            action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q"
-        )
+            title: "Quit DockPlus", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quitItem.target = NSApp
         menu.addItem(quitItem)
 
         statusItem.menu = menu
     }
 
+    private func showAvailableVersion() {
+        let version = updater.availableVersion
+        updateItem.title = version.map { "Update to DockPlus \($0)…" } ?? "Check for Updates…"
+        statusItem.button?.image = NSImage(
+            systemSymbolName: version == nil ? "dock.rectangle" : "arrow.down.circle",
+            accessibilityDescription: version == nil ? "DockPlus" : "DockPlus, update available"
+        )
+    }
+
     @objc private func openPreferences() {
         onPreferences()
+    }
+
+    @objc private func checkForUpdates() {
+        updater.checkForUpdates()
     }
 }

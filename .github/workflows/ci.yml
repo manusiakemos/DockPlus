@@ -25,10 +25,7 @@ jobs:
           xcodebuild test -project DockPlus.xcodeproj -scheme DockPlus \
             -destination 'platform=macOS' -derivedDataPath build \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
-      - name: Release build (universal)
-        run: |
-          set -o pipefail
-          xcodebuild build -project DockPlus.xcodeproj -scheme DockPlus -configuration Release \
-            -destination 'generic/platform=macOS' -derivedDataPath build \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
-          lipo build/Build/Products/Release/DockPlus.app/Contents/MacOS/DockPlus -verify_arch arm64 x86_64
+      - name: Release build (universal DMG)
+        run: ./build.sh
+      - name: Launch check
+        run: scripts/check-launch.sh build/Build/Products/Release/DockPlus.app

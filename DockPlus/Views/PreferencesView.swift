@@ -3,6 +3,7 @@ import SwiftUI
 struct PreferencesView: View {
     let preferencesManager: PreferencesManager
     let screenManager: ScreenManager
+    @Bindable var updater: AppUpdater
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spaceMD) {
@@ -10,6 +11,7 @@ struct PreferencesView: View {
             screens
             appearance
             behavior
+            updates
         }
         .padding([.horizontal, .bottom], Theme.spaceLG)
         .frame(width: 460)
@@ -103,6 +105,20 @@ struct PreferencesView: View {
                     set: { preferencesManager.setLaunchAtLogin($0) }
                 )
             )
+        }
+    }
+
+    private var updates: some View {
+        Card(title: "Updates") {
+            SettingToggle(title: "Check for updates automatically", isOn: $updater.checksAutomatically)
+            SettingToggle(
+                title: "Install updates automatically",
+                detail: "Downloads in the background and installs when DockPlus quits",
+                isOn: $updater.installsAutomatically
+            )
+            .disabled(!updater.checksAutomatically)
+            Button("Check for Updates…") { updater.checkForUpdates() }
+                .buttonStyle(SecondaryPillButtonStyle())
         }
     }
 

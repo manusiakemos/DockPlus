@@ -1,0 +1,142 @@
+name: Release
+
+# Builds the universal DMG and publishes it with the Sparkle feed `appcast.xml` as a GitHub
+# release. Installed apps poll releases/latest/download/appcast.xml. See docs/release.md.
+#
+# Required secret:
+#   SPARKLE_PRIVATE_KEY  EdDSA key matching SUPublicEDKey in Info.plist
+# Required unless a manual run sets macos_unsigned:
+#   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+#   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      macos_unsigned:
+        description: Allow a build without Developer ID signing and notarization (ad-hoc signed; users must allow it once in System Settings)
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version
+        run: |
+          version=$(sed -n 's/^MARKETING_VERSION = //p' Version.xcconfig)
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            [ "$GITHUB_REF_NAME" = "$tag" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Version.xcconfig"; exit 1; }
+          elif [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Release from main, not $GITHUB_REF_NAME"; exit 1
+          fi
+          # Drafts left by a failed run are replaced; a published release never is.
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$tag\") | [.id, .draft] | @tsv")
+          while read -r id draft; do
+            [ -n "$id" ] || continue
+            if [ "$draft" != "true" ]; then
+              echo "::error::$tag is already published; bump the version in Version.xcconfig"; exit 1
+            fi
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done <<< "$releases"
+          {
+            echo "VERSION=$version"
+            echo "TAG=$tag"
+            echo "DMG=dist/DockPlus_${version}_universal.dmg"
+          } >> "$GITHUB_ENV"
+
+      - name: Choose signing
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MACOS_UNSIGNED: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_unsigned }}
+        run: |
+          missing=""
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            if [ "$MACOS_UNSIGNED" != "true" ]; then
+              echo "::error::Missing Apple secrets:$missing (see docs/release.md)"; exit 1
+            fi
+            echo "::warning::The app is ad-hoc signed and not notarized (missing:$missing)"
+            echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          certificate="$RUNNER_TEMP/certificate.p12"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$certificate"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$certificate" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$certificate"
+          echo "SIGN_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build the DMG
+        run: ./build.sh
+
+      - name: Launch check
+        run: scripts/check-launch.sh build/Build/Products/Release/DockPlus.app
+
+      - name: Notarize
+        if: env.SIGN_IDENTITY != '-'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+          xcrun stapler staple "$DMG"
+
+      - name: Write release notes and the signed appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          [ -n "$SPARKLE_PRIVATE_KEY" ] || { echo "::error::SPARKLE_PRIVATE_KEY is not set"; exit 1; }
+          # generate_appcast picks up notes that share the archive's name.
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body > "${DMG%.dmg}.md"
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast \
+            --ed-key-file - --embed-release-notes \
+            --link "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --download-url-prefix "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/" \
+            -o dist/appcast.xml dist
+          cat dist/appcast.xml
+          swift scripts/verify-update.swift \
+            build/Build/Products/Release/DockPlus.app/Contents/Info.plist dist/appcast.xml "$DMG"
+
+      - name: Publish
+        run: |
+          {
+            cat "${DMG%.dmg}.md"
+            if [ "$SIGN_IDENTITY" = "-" ]; then
+              printf '\n\n%s\n' "This build is not notarized. The first time you open it, macOS blocks it: go to System Settings > Privacy & Security and click **Open Anyway**. Later updates install from within the app."
+            fi
+          } > "$RUNNER_TEMP/notes.md"
+          # Installed apps only see the release once it stops being a draft, with both files in place.
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "DockPlus $TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" "$DMG" dist/appcast.xml
+          gh release edit "$TAG" --draft=false --latest

@@ -7,6 +7,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private let viewModel = DockViewModel()
     private let preferencesManager = PreferencesManager()
     private let screenManager = ScreenManager()
+    private let updater = AppUpdater()
     private var preferencesWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -23,8 +24,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         dockManager.refresh()
 
         statusBarController = StatusBarController(
+            updater: updater,
             onPreferences: { [weak self] in self?.showPreferences() }
         )
+        updater.start()
     }
 
     private func showPreferences() {
@@ -36,7 +39,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let view = PreferencesView(
             preferencesManager: preferencesManager,
-            screenManager: screenManager
+            screenManager: screenManager,
+            updater: updater
         )
 
         // The hosting controller keeps the window as tall as the view, e.g. when a display is added.
