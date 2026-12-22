@@ -48,6 +48,8 @@ struct DockContainerView: View {
                 shape.strokeBorder(Theme.outline)
             }
         }
+        .contentShape(Rectangle())
+        .contextMenu { preferencesButton }
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
             handleFinderDrop(providers)
         }
@@ -112,6 +114,15 @@ struct DockContainerView: View {
         if item.isRunning {
             Divider()
             Button("Quit") { viewModel.quitApp(item) }
+        }
+
+        Divider()
+        preferencesButton
+    }
+
+    private var preferencesButton: some View {
+        Button("DockPlus Preferences…") {
+            NSApp.sendAction(#selector(AppDelegate.showPreferences), to: nil, from: nil)
         }
     }
 

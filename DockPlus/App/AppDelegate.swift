@@ -25,18 +25,45 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusBarController = StatusBarController(
             updater: updater,
-            onPreferences: { [weak self] in self?.showPreferences() }
+            onPreferences: { [weak self] in self?.showPreferences(nil) }
         )
         updater.start()
     }
 
-    private func showPreferences() {
-        if let window = preferencesWindow {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate()
-            return
-        }
+    /// Opening DockPlus again from Finder or Spotlight shows Preferences, which also helps when the
+    /// menu bar icon is hidden behind the notch.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPreferences(nil)
+        return false
+    }
 
+    @objc func showPreferences(_ sender: Any?) {
+        let window = preferencesWindow ?? makePreferencesWindow()
+        preferencesWindow = window
+        moveToPointerScreen(window)
+        // macOS often declines the newer `activate()` for a menu bar app, which would leave the
+        // window behind the current app.
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Centres the window on the display where it was asked for. On another one it is easy to miss.
+    private func moveToPointerScreen(_ window: NSWindow) {
+        let pointer = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }),
+            !window.isVisible || window.screen != screen
+        else { return }
+        // The window has no size until SwiftUI lays it out. The second pass adds the title bar inset.
+        for _ in 0..<2 {
+            window.updateConstraintsIfNeeded()
+            window.layoutIfNeeded()
+        }
+        let area = screen.visibleFrame
+        window.setFrameOrigin(
+            NSPoint(x: area.midX - window.frame.width / 2, y: area.midY - window.frame.height / 2))
+    }
+
+    private func makePreferencesWindow() -> NSWindow {
         let view = PreferencesView(
             preferencesManager: preferencesManager,
             screenManager: screenManager,
@@ -51,10 +78,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.title = "DockPlus Preferences"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        window.center()
         window.isReleasedWhenClosed = false
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-        preferencesWindow = window
+        return window
     }
 }
