@@ -25,12 +25,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusBarController = StatusBarController(
             updater: updater,
-            onPreferences: { [weak self] in self?.showPreferences() }
+            onPreferences: { [weak self] in self?.showPreferences(nil) }
         )
         updater.start()
     }
 
-    private func showPreferences() {
+    /// Opening DockPlus again from Finder or Spotlight shows Preferences, which also helps when the
+    /// menu bar icon is hidden behind the notch.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPreferences(nil)
+        return false
+    }
+
+    @objc func showPreferences(_ sender: Any?) {
         if let window = preferencesWindow {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate()
