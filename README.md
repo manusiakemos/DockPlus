@@ -1,14 +1,14 @@
 # DockPlus
 
-A second dock for macOS. Designed for multi-monitor setups where only the primary screen gets the native dock.
+A second dock for macOS that shows on every screen, for multi-monitor setups where only one screen gets the native dock.
 
 ![macOS](https://img.shields.io/badge/macOS-14.0+-blue)
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange)
 
 ## Features
 
-- **Multi-screen support** - Place the dock on any connected screen
-- **Auto-switch** - Automatically moves to secondary screen when connected, falls back to primary when disconnected
+- **Every screen** - The dock appears on all connected screens, including newly plugged-in ones; turn off any screen in Preferences
+- **Fits the screen** - Icons shrink when the app list is longer than the screen
 - **Dock position** - Bottom or left side of screen
 - **Pinned apps** - Pin/unpin apps, reorder via drag-and-drop, drag `.app` files from Finder to pin
 - **Running apps** - Shows all running apps with active indicator dots
@@ -50,9 +50,9 @@ Alternatively, open `DockPlus.xcodeproj` in Xcode and run (Cmd+R).
 ## Usage
 
 1. Launch DockPlus - it appears as a menu bar icon
-2. The dock appears on your secondary screen by default (or primary if only one screen)
+2. The dock appears on every connected screen
 3. Click the menu bar icon to access **Preferences**:
-   - **Show dock on** - Choose which screen to display the dock
+   - **Show dock on** - Turn the dock on or off per screen
    - **Position** - Bottom or Left
    - **Icon size** - Slider from 24px to 64px
    - **Auto-hide** - Toggle automatic hiding
@@ -69,14 +69,15 @@ Hybrid AppKit + SwiftUI:
 ```
 AppDelegate
 ├── StatusBarController (menu bar icon)
-├── DockPanelController
-│   └── DockPanel (NSPanel)
-│       └── NSHostingView
-│           └── DockContainerView (SwiftUI)
-│               ├── Pinned Apps
-│               ├── Separator
-│               └── Running Apps
-├── AutoHideController
+├── DockManager
+│   ├── DockPanelController (one per screen)
+│   │   └── DockPanel (NSPanel)
+│   │       └── NSHostingView
+│   │           └── DockContainerView (SwiftUI)
+│   │               ├── Pinned Apps
+│   │               ├── Separator
+│   │               └── Running Apps
+│   └── AutoHideController
 ├── ScreenManager
 └── PreferencesManager
 ```

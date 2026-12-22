@@ -3,22 +3,15 @@ import SwiftUI
 struct PreferencesView: View {
     let preferencesManager: PreferencesManager
     let screenManager: ScreenManager
-    var onScreenChanged: (() -> Void)?
-    var onAutoHideChanged: (() -> Void)?
-    var onIconSizeChanged: (() -> Void)?
-    var onPositionChanged: (() -> Void)?
 
     var body: some View {
         Form {
-            Picker("Show dock on", selection: Binding(
-                get: { preferencesManager.targetScreenID },
-                set: {
-                    preferencesManager.setTargetScreen($0)
-                    onScreenChanged?()
-                }
-            )) {
+            Section("Show dock on") {
                 ForEach(screenManager.screens, id: \.displayID) { screen in
-                    Text(screen.localizedName).tag(screen.displayID)
+                    Toggle(screen.localizedName, isOn: Binding(
+                        get: { preferencesManager.isDockEnabled(on: screen) },
+                        set: { preferencesManager.setDockEnabled($0, on: screen) }
+                    ))
                 }
             }
 
@@ -26,7 +19,6 @@ struct PreferencesView: View {
                 get: { preferencesManager.dockPosition },
                 set: {
                     preferencesManager.setDockPosition($0)
-                    onPositionChanged?()
                 }
             )) {
                 ForEach(DockPosition.allCases) { position in
@@ -41,7 +33,6 @@ struct PreferencesView: View {
                         get: { preferencesManager.iconSize },
                         set: {
                             preferencesManager.setIconSize($0)
-                            onIconSizeChanged?()
                         }
                     ),
                     in: 24...64,
@@ -56,7 +47,6 @@ struct PreferencesView: View {
                 get: { preferencesManager.autoHideEnabled },
                 set: {
                     preferencesManager.setAutoHide($0)
-                    onAutoHideChanged?()
                 }
             ))
 
@@ -65,7 +55,7 @@ struct PreferencesView: View {
                 set: { preferencesManager.setLaunchAtLogin($0) }
             ))
         }
-        .padding()
-        .frame(width: 380, height: 240)
+        .formStyle(.grouped)
+        .frame(width: 380, height: 360)
     }
 }

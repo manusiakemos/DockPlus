@@ -1,36 +1,38 @@
 import AppKit
 import SwiftUI
 
+/// Per-display values the dock view needs to lay itself out.
+@Observable
+final class DockPanelLayout {
+    var availableLength: CGFloat
+
+    init(availableLength: CGFloat) {
+        self.availableLength = availableLength
+    }
+}
+
+/// The dock panel of a single display.
 final class DockPanelController {
-    private var panel: DockPanel?
-    private var hostingView: NSHostingView<DockContainerView>?
-    private var frameObserver: NSObjectProtocol?
-    private var screenObserver: NSObjectProtocol?
-    private let viewModel: DockViewModel
-    private let screenManager: ScreenManager
+    private(set) var screen: NSScreen
+    private(set) var isRevealed = true
+
+    private let panel: DockPanel
+    private let layout: DockPanelLayout
     private let preferencesManager: PreferencesManager
+    private var contentSize: CGSize = .zero
 
-    var targetScreen: NSScreen {
-        screenManager.screen(for: preferencesManager.targetScreenID)
-            ?? NSScreen.main
-            ?? NSScreen.screens[0]
-    }
+    private var isVertical: Bool { preferencesManager.dockPosition.isVertical }
 
-    var panelFrame: NSRect? {
-        panel?.frame
-    }
+    var frame: NSRect { panel.frame }
 
-    init(viewModel: DockViewModel, screenManager: ScreenManager, preferencesManager: PreferencesManager) {
-        self.viewModel = viewModel
-        self.screenManager = screenManager
+    init(screen: NSScreen, viewModel: DockViewModel, preferencesManager: PreferencesManager) {
+        self.screen = screen
         self.preferencesManager = preferencesManager
-    }
-
-    func showDock() {
-        guard panel == nil else { return }
-
-        let panel = DockPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 70),
+        layout = DockPanelLayout(
+            availableLength: DockGeometry.availableLength(
+                in: screen.visibleFrame, isVertical: preferencesManager.dockPosition.isVertical))
+        panel = DockPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 70, height: 70),
             styleMask: .borderless,
             backing: .buffered,
             defer: false
@@ -43,130 +45,86 @@ final class DockPanelController {
         visualEffect.wantsLayer = true
         visualEffect.layer?.cornerRadius = 16
         visualEffect.layer?.masksToBounds = true
-        visualEffect.autoresizingMask = [.width, .height]
 
-        let hosting = NSHostingView(rootView: DockContainerView(viewModel: viewModel, preferencesManager: preferencesManager))
-        hosting.translatesAutoresizingMaskIntoConstraints = false
-
+        let hosting = NSHostingView(
+            rootView: DockContainerView(
+                viewModel: viewModel,
+                preferencesManager: preferencesManager,
+                layout: layout,
+                onSizeChange: { [weak self] size in
+                    // Resizing the window inside SwiftUI's layout pass is not allowed.
+                    DispatchQueue.main.async { self?.contentSizeDidChange(size) }
+                }
+            ))
+        // The panel follows the size reported by the view, not Auto Layout.
+        hosting.sizingOptions = []
+        hosting.frame = visualEffect.bounds
+        hosting.autoresizingMask = [.width, .height]
         visualEffect.addSubview(hosting)
-        NSLayoutConstraint.activate([
-            hosting.topAnchor.constraint(equalTo: visualEffect.topAnchor),
-            hosting.bottomAnchor.constraint(equalTo: visualEffect.bottomAnchor),
-            hosting.leadingAnchor.constraint(equalTo: visualEffect.leadingAnchor),
-            hosting.trailingAnchor.constraint(equalTo: visualEffect.trailingAnchor),
-        ])
-
         panel.contentView = visualEffect
-        self.panel = panel
-        self.hostingView = hosting
+    }
 
-        hosting.postsFrameChangedNotifications = true
-        frameObserver = NotificationCenter.default.addObserver(
-            forName: NSView.frameDidChangeNotification,
-            object: hosting,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.repositionPanel()
-            }
+    func update(screen: NSScreen) {
+        self.screen = screen
+        layout.availableLength = DockGeometry.availableLength(in: screen.visibleFrame, isVertical: isVertical)
+        reposition()
+    }
+
+    func close() {
+        panel.close()
+    }
+
+    func reveal() {
+        guard !isRevealed else { return }
+        isRevealed = true
+        let target = targetFrame
+        if !panel.isVisible {
+            panel.alphaValue = 0
+            panel.setFrame(DockGeometry.hiddenFrame(for: target, isVertical: isVertical), display: false)
         }
-
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.repositionPanel()
-            }
-        }
-
-        repositionPanel()
         panel.orderFrontRegardless()
+        animate(to: target, alpha: 1, timing: .easeOut)
     }
 
-    func showPanel(animated: Bool = false) {
-        guard let panel else { return }
-        repositionPanel()
+    func hide() {
+        guard isRevealed else { return }
+        isRevealed = false
+        let target = DockGeometry.hiddenFrame(for: targetFrame, isVertical: isVertical)
+        animate(to: target, alpha: 0, timing: .easeIn) { [weak self] in
+            guard let self, !self.isRevealed else { return }
+            self.panel.orderOut(nil)
+        }
+    }
 
-        if animated {
-            let targetFrame = panel.frame
-            let hiddenFrame = hiddenFrame(for: targetFrame)
-            panel.setFrame(hiddenFrame, display: false)
+    private var targetFrame: NSRect {
+        DockGeometry.panelFrame(
+            contentSize: contentSize, visibleFrame: screen.visibleFrame, isVertical: isVertical)
+    }
+
+    private func contentSizeDidChange(_ size: CGSize) {
+        contentSize = size
+        reposition()
+    }
+
+    private func reposition() {
+        guard isRevealed, contentSize != .zero else { return }
+        panel.setFrame(targetFrame, display: true)
+        if !panel.isVisible {
             panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.2
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().setFrame(targetFrame, display: true)
-            }
-        } else {
-            panel.orderFrontRegardless()
         }
     }
 
-    func hidePanel(animated: Bool = false) {
-        guard let panel else { return }
-        if animated {
-            let currentFrame = panel.frame
-            let target = hiddenFrame(for: currentFrame)
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.2
-                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-                panel.animator().setFrame(target, display: true)
-            } completionHandler: { [weak panel] in
-                panel?.orderOut(nil)
-            }
-        } else {
-            panel.orderOut(nil)
-        }
-    }
-
-    func repositionPanel() {
-        guard let panel, let hostingView else { return }
-        let screen = targetScreen
-        let position = preferencesManager.dockPosition
-
-        hostingView.layoutSubtreeIfNeeded()
-        let contentSize = hostingView.fittingSize
-
-        let visibleFrame = screen.visibleFrame
-        let frame: NSRect
-
-        switch position {
-        case .bottom:
-            let width = max(contentSize.width, 200)
-            let height = max(contentSize.height, 70)
-            let x = visibleFrame.origin.x + (visibleFrame.width - width) / 2
-            let y = visibleFrame.origin.y + 4
-            frame = NSRect(x: x, y: y, width: width, height: height)
-
-        case .left:
-            let width = max(contentSize.width, 70)
-            let height = max(contentSize.height, 200)
-            let x = visibleFrame.origin.x + 4
-            let y = visibleFrame.origin.y + (visibleFrame.height - height) / 2
-            frame = NSRect(x: x, y: y, width: width, height: height)
-        }
-
-        panel.setFrame(frame, display: true)
-    }
-
-    private func hiddenFrame(for visibleFrame: NSRect) -> NSRect {
-        switch preferencesManager.dockPosition {
-        case .bottom:
-            return NSRect(
-                x: visibleFrame.origin.x,
-                y: visibleFrame.origin.y - visibleFrame.height,
-                width: visibleFrame.width,
-                height: visibleFrame.height
-            )
-        case .left:
-            return NSRect(
-                x: visibleFrame.origin.x - visibleFrame.width,
-                y: visibleFrame.origin.y,
-                width: visibleFrame.width,
-                height: visibleFrame.height
-            )
+    private func animate(
+        to frame: NSRect, alpha: CGFloat, timing: CAMediaTimingFunctionName,
+        completion: (@MainActor () -> Void)? = nil
+    ) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            context.timingFunction = CAMediaTimingFunction(name: timing)
+            panel.animator().setFrame(frame, display: true)
+            panel.animator().alphaValue = alpha
+        } completionHandler: {
+            MainActor.assumeIsolated { completion?() }
         }
     }
 }

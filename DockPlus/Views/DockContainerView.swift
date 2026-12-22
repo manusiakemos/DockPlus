@@ -4,55 +4,66 @@ import UniformTypeIdentifiers
 struct DockContainerView: View {
     let viewModel: DockViewModel
     let preferencesManager: PreferencesManager
-    @State private var draggedItemId: String?
+    let layout: DockPanelLayout
+    let onSizeChange: (CGSize) -> Void
 
-    private var iconSize: Double { preferencesManager.iconSize }
     private var isVertical: Bool { preferencesManager.dockPosition.isVertical }
 
     var body: some View {
-        let layout = isVertical
-            ? AnyLayout(VStackLayout(spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 2))
+        let pinnedItems = viewModel.pinnedItems
+        let runningItems = viewModel.runningOnlyItems
+        let hasSeparator = !pinnedItems.isEmpty && !runningItems.isEmpty
+        let iconSize = DockGeometry.fittedIconSize(
+            preferred: preferencesManager.iconSize,
+            itemCount: pinnedItems.count + runningItems.count,
+            hasSeparator: hasSeparator,
+            availableLength: layout.availableLength
+        )
+        let stack = isVertical
+            ? AnyLayout(VStackLayout(spacing: DockGeometry.itemSpacing))
+            : AnyLayout(HStackLayout(spacing: DockGeometry.itemSpacing))
 
-        layout {
-            ForEach(viewModel.pinnedItems) { item in
+        stack {
+            ForEach(pinnedItems) { item in
                 DockItemView(
                     item: item, icon: viewModel.icon(for: item),
-                    iconSize: iconSize
+                    iconSize: iconSize, isVertical: isVertical
                 ) {
                     viewModel.activateApp(item)
                 }
                 .onDrag {
-                    draggedItemId = item.id
+                    viewModel.draggedItemID = item.id
                     return NSItemProvider(object: item.id as NSString)
                 }
                 .onDrop(
                     of: [UTType.text],
                     delegate: PinnedItemDropDelegate(
                         targetItem: item,
-                        viewModel: viewModel,
-                        draggedItemId: $draggedItemId
+                        viewModel: viewModel
                     )
                 )
                 .contextMenu { contextMenu(for: item) }
             }
 
-            if !viewModel.pinnedItems.isEmpty && !viewModel.runningOnlyItems.isEmpty {
-                SeparatorView(isVertical: isVertical)
+            if hasSeparator {
+                SeparatorView(isVertical: isVertical, length: iconSize)
             }
 
-            ForEach(viewModel.runningOnlyItems) { item in
+            ForEach(runningItems) { item in
                 DockItemView(
                     item: item, icon: viewModel.icon(for: item),
-                    iconSize: iconSize
+                    iconSize: iconSize, isVertical: isVertical
                 ) {
                     viewModel.activateApp(item)
                 }
                 .contextMenu { contextMenu(for: item) }
             }
         }
-        .padding(isVertical ? .vertical : .horizontal, 12)
+        .padding(isVertical ? .vertical : .horizontal, DockGeometry.endPadding)
         .padding(isVertical ? .horizontal : .vertical, 4)
+        .fixedSize()
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSizeChange($0) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
             handleFinderDrop(providers)
         }
@@ -98,15 +109,14 @@ struct DockContainerView: View {
 struct PinnedItemDropDelegate: DropDelegate {
     let targetItem: DockItem
     let viewModel: DockViewModel
-    @Binding var draggedItemId: String?
 
     func performDrop(info: DropInfo) -> Bool {
-        draggedItemId = nil
+        viewModel.draggedItemID = nil
         return true
     }
 
     func dropEntered(info: DropInfo) {
-        guard let draggedId = draggedItemId, draggedId != targetItem.id else { return }
+        guard let draggedId = viewModel.draggedItemID, draggedId != targetItem.id else { return }
         withAnimation(.easeInOut(duration: 0.2)) {
             viewModel.reorderPinned(draggedId: draggedId, targetId: targetItem.id)
         }

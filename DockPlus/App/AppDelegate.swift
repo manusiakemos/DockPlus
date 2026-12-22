@@ -3,44 +3,22 @@ import SwiftUI
 
 class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusBarController: StatusBarController?
-    private var panelController: DockPanelController?
-    private var autoHideController: AutoHideController?
+    private var dockManager: DockManager?
     private let viewModel = DockViewModel()
     private let preferencesManager = PreferencesManager()
     private let screenManager = ScreenManager()
     private var preferencesWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        panelController = DockPanelController(
+        let dockManager = DockManager(
             viewModel: viewModel,
             screenManager: screenManager,
             preferencesManager: preferencesManager
         )
-        panelController?.showDock()
-
-        autoHideController = AutoHideController(
-            panelController: panelController!,
-            preferencesManager: preferencesManager
-        )
-        autoHideController?.updateState()
-
-        // Auto-switch to secondary screen when connected, fallback to primary when disconnected
-        screenManager.onScreensChanged = { [weak self] in
-            guard let self else { return }
-            let currentTarget = self.preferencesManager.targetScreenID
-            let screenStillExists = self.screenManager.screen(for: currentTarget) != nil
-
-            if !screenStillExists {
-                // Target screen disconnected - prefer secondary, fallback to primary
-                let newTarget = self.screenManager.secondaryScreen?.displayID ?? CGMainDisplayID()
-                self.preferencesManager.setTargetScreen(newTarget)
-                self.panelController?.repositionPanel()
-            } else if currentTarget == CGMainDisplayID(), let secondary = self.screenManager.secondaryScreen {
-                // Was on primary but secondary just connected - move to secondary
-                self.preferencesManager.setTargetScreen(secondary.displayID)
-                self.panelController?.repositionPanel()
-            }
-        }
+        self.dockManager = dockManager
+        screenManager.onScreensChanged = { [weak dockManager] in dockManager?.refresh() }
+        preferencesManager.onChange = { [weak dockManager] in dockManager?.refresh() }
+        dockManager.refresh()
 
         statusBarController = StatusBarController(
             onPreferences: { [weak self] in self?.showPreferences() }
@@ -56,24 +34,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let view = PreferencesView(
             preferencesManager: preferencesManager,
-            screenManager: screenManager,
-            onScreenChanged: { [weak self] in
-                self?.panelController?.repositionPanel()
-            },
-            onAutoHideChanged: { [weak self] in
-                self?.autoHideController?.updateState()
-            },
-            onIconSizeChanged: { [weak self] in
-                self?.panelController?.repositionPanel()
-            },
-            onPositionChanged: { [weak self] in
-                self?.panelController?.repositionPanel()
-                self?.autoHideController?.updateState()
-            }
+            screenManager: screenManager
         )
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 380, height: 220),
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: 360),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

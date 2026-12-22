@@ -5,7 +5,10 @@ final class DockViewModel {
     let runningAppsService = RunningAppsService()
     let pinnedAppsStore = PinnedAppsStore()
 
-    private var iconCache: [String: NSImage] = [:]
+    /// Shared by every display's dock so a pin can be dragged between them.
+    var draggedItemID: String?
+
+    @ObservationIgnored private var iconCache: [String: NSImage] = [:]
 
     var dockItems: [DockItem] {
         var items: [DockItem] = []

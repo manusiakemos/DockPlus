@@ -1,9 +1,10 @@
 import AppKit
+import ColorSync
 
 @Observable
 final class ScreenManager {
     private(set) var screens: [NSScreen] = NSScreen.screens
-    var onScreensChanged: (() -> Void)?
+    @ObservationIgnored var onScreensChanged: (() -> Void)?
 
     init() {
         NotificationCenter.default.addObserver(
@@ -17,22 +18,18 @@ final class ScreenManager {
             }
         }
     }
-
-    func screen(for displayID: CGDirectDisplayID) -> NSScreen? {
-        screens.first { $0.displayID == displayID }
-    }
-
-    var secondaryScreen: NSScreen? {
-        screens.first { $0.displayID != CGMainDisplayID() }
-    }
-
-    var hasSecondaryScreen: Bool {
-        screens.count > 1
-    }
 }
 
 extension NSScreen {
     var displayID: CGDirectDisplayID {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+    }
+
+    /// Identifies the physical display across reconnects and restarts, unlike `displayID`.
+    var displayUUID: String {
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else {
+            return String(displayID)
+        }
+        return CFUUIDCreateString(nil, uuid) as String
     }
 }
