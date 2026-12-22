@@ -58,6 +58,18 @@ struct WindowHistoryTests {
         #expect(window.frame == CGRect(x: 100, y: 0, width: 656, height: 949))
     }
 
+    /// With a dock at the bottom, the window stays next to it.
+    @Test(arguments: [DockPosition.left, .bottom]) func aDraggedHalfReturnsToWhereItWasDragged(position: DockPosition) {
+        var window = TestWindow(at: normal)
+        window.position = position
+        window.change(to: leftHalf)
+        let dragged = window.frame.offsetBy(dx: 300, dy: 0)
+        window.change(to: dragged)
+        window.change(to: filled)
+        window.change(to: filled)
+        #expect(window.frame == dragged)
+    }
+
     /// Some apps zoom a window to the width of its content.
     @Test func aWindowZoomedToHalfTheWidthReturnsToItsFormerSize() {
         let zoomed = CGRect(x: 400, y: 0, width: 740, height: 949)

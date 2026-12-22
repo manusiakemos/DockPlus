@@ -63,7 +63,12 @@ nonisolated struct WindowHistory {
                 width: frame.width - room.width + visibleFrame.width,
                 height: frame.height - room.height + visibleFrame.height)
             if let target = clearOfDock(tiled), frame.isClose(to: target) {
+                // A half that is dragged along the dock returns to its new place, a maximized window does not.
+                let wasNormal = isMoved && (normalFrame == fit?.tiled || normalFrame?.size == frame.size)
                 setFit(from: tiled, to: target, in: visibleFrame)
+                if wasNormal {
+                    normalFrame = tiled
+                }
             }
         }
         if let fit, fit.holds(frame) {
