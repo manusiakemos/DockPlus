@@ -77,6 +77,56 @@ nonisolated enum DockGeometry {
         return CGRect(origin: origin, size: contentSize)
     }
 
+    /// macOS can leave 8 pt around tiled windows, give or take a point.
+    private static let tileMargin: CGFloat = 10
+
+    /// Whether a window that reaches under the dock is in a half or quarter of the screen.
+    static func isTile(_ window: CGRect, in visibleFrame: CGRect) -> Bool {
+        isHalf(window.width, of: visibleFrame.width) || isHalf(window.height, of: visibleFrame.height)
+    }
+
+    private static func isHalf(_ length: CGFloat, of total: CGFloat) -> Bool {
+        abs(length - total / 2) < 3 * tileMargin
+    }
+
+    /// The frame of a maximized or tiled window once it leaves `reserved` points free for the dock.
+    /// Returns nil for a window that does not reach under the dock, was placed there by hand, or
+    /// reaches past the visible frame.
+    static func frameClearOfDock(
+        _ window: CGRect, visibleFrame: CGRect, position: DockPosition, reserved: CGFloat
+    ) -> CGRect? {
+        guard reserved > 0, visibleFrame.insetBy(dx: -0.5, dy: -0.5).contains(window),
+            window.width > visibleFrame.width * 0.3, window.height > visibleFrame.height * 0.3
+        else { return nil }
+
+        // Terminal windows only grow by whole characters, so they end short of the right and bottom edges.
+        let touchesLeft = window.minX - visibleFrame.minX < tileMargin
+        let touchesRight = visibleFrame.maxX - window.maxX < 2 * tileMargin
+        let touchesTop = visibleFrame.maxY - window.maxY < tileMargin
+        let touchesBottom = window.minY - visibleFrame.minY < 3 * tileMargin
+        let spansScreen = (touchesLeft && touchesRight) || (touchesTop && touchesBottom)
+        let isInCorner = (touchesLeft || touchesRight) && (touchesTop || touchesBottom)
+        let isQuarter =
+            isInCorner && isHalf(window.width, of: visibleFrame.width)
+            && isHalf(window.height, of: visibleFrame.height)
+        guard spansScreen || isQuarter else { return nil }
+
+        var frame = window
+        switch position {
+        case .left where touchesLeft:
+            frame.origin.x += reserved
+            frame.size.width -= reserved
+        case .right where touchesRight:
+            frame.size.width -= reserved
+        case .bottom where touchesBottom:
+            frame.origin.y += reserved
+            frame.size.height -= reserved
+        default:
+            return nil
+        }
+        return frame
+    }
+
     /// Where the panel fades out to. It moves no further than the margin, so it never
     /// slides onto a neighbouring display.
     static func hiddenFrame(for frame: CGRect, position: DockPosition) -> CGRect {

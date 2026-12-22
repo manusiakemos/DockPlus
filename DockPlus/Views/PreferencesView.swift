@@ -4,6 +4,7 @@ struct PreferencesView: View {
     let preferencesManager: PreferencesManager
     let screenManager: ScreenManager
     let updater: AppUpdater
+    let accessibilityAccess: AccessibilityAccess
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -116,6 +117,15 @@ struct PreferencesView: View {
                     set: { preferencesManager.setAutoHide($0) }
                 )
             )
+            if !accessibilityAccess.isGranted && !preferencesManager.autoHideEnabled {
+                SettingRow(
+                    title: "Make room for the dock",
+                    detail: "Allow Accessibility access so that maximized windows stop at the dock"
+                ) {
+                    Button("Allow…") { accessibilityAccess.openSettings() }
+                        .buttonStyle(SecondaryPillButtonStyle())
+                }
+            }
             SettingToggle(
                 title: "Launch at login",
                 isOn: Binding(

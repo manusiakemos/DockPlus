@@ -1,8 +1,9 @@
 #!/bin/bash
 # Builds a universal DockPlus.app and packs it into dist/DockPlus_<version>_universal.dmg.
 #
-# SIGN_IDENTITY  Code signing identity. Defaults to "-" (ad-hoc). With a
-#                "Developer ID Application: ..." identity the app is ready for notarization.
+# SIGN_IDENTITY  Code signing identity. Defaults to "-" (ad-hoc), for which macOS forgets the
+#                Accessibility permission with every build. With a "Developer ID Application: ..."
+#                identity the app is ready for notarization.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -25,12 +26,19 @@ xcodebuild build -quiet \
     CODE_SIGN_IDENTITY=- \
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 
+options=(--timestamp=none)
+case "$SIGN_IDENTITY" in
+# Notarization needs the hardened runtime, which other identities cannot use: without a team ID
+# it stops the app from loading Sparkle.
+"Developer ID Application: "*) options=(--timestamp --options runtime) ;;
+esac
+
 if [ "$SIGN_IDENTITY" != "-" ]; then
     echo "==> Signing with $SIGN_IDENTITY"
     # Xcode does not re-sign the helpers inside Sparkle.framework, and notarization
     # requires every one of them to carry our identity. Sign from the inside out.
     sparkle="$APP/Contents/Frameworks/Sparkle.framework"
-    sign() { codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$@"; }
+    sign() { codesign --force "${options[@]}" --sign "$SIGN_IDENTITY" "$@"; }
     sign "$sparkle/Versions/B/XPCServices/Installer.xpc"
     sign --preserve-metadata=entitlements "$sparkle/Versions/B/XPCServices/Downloader.xpc"
     sign "$sparkle/Versions/B/Autoupdate"
@@ -55,7 +63,7 @@ ditto "$APP" "$staging/DockPlus.app"
 ln -s /Applications "$staging/Applications"
 hdiutil create -quiet -volname DockPlus -srcfolder "$staging" -ov -format UDZO "$dmg"
 if [ "$SIGN_IDENTITY" != "-" ]; then
-    codesign --timestamp --sign "$SIGN_IDENTITY" "$dmg"
+    codesign "${options[@]}" --sign "$SIGN_IDENTITY" "$dmg"
 fi
 
 echo "Done: $dmg ($(du -h "$dmg" | cut -f1))"

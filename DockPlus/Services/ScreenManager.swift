@@ -30,6 +30,22 @@ extension NSScreen {
         displayID == CGMainDisplayID()
     }
 
+    /// Whether the display shows an app in full screen. There the native Dock covers the wallpaper
+    /// with a window of its own, just above the desktop level.
+    var showsFullScreenSpace: Bool {
+        let bounds = CGDisplayBounds(displayID)
+        let backdropLevel = Int(CGWindowLevelForKey(.desktopWindow)) + 1
+        let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+        let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
+        return windows.contains { window in
+            guard window[kCGWindowLayer] as? Int == backdropLevel,
+                window[kCGWindowOwnerPID] as? pid_t == dock?.processIdentifier,
+                let frame = window[kCGWindowBounds] as? NSDictionary
+            else { return false }
+            return CGRect(dictionaryRepresentation: frame) == bounds
+        }
+    }
+
     /// Identifies the physical display across reconnects and restarts, unlike `displayID`.
     var displayUUID: String {
         guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else {

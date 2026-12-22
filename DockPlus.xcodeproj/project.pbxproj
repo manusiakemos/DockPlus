@@ -22,6 +22,7 @@
 			membershipExceptions = (
 				Models/DockPosition.swift,
 				Window/DockGeometry.swift,
+				Window/WindowHistory.swift,
 			);
 			target = D0C7E5700000000000000004 /* DockPlusTests */;
 		};

@@ -22,6 +22,9 @@ final class DockPanelLayout {
 final class DockPanelController {
     private(set) var screen: NSScreen
     private(set) var isRevealed = true
+    /// Whether the dock is only shown while the pointer is at it.
+    var hidesAutomatically = false
+    var onSizeChange: (() -> Void)?
 
     private let panel: DockPanel
     private let backdrop = makeDockBackdrop()
@@ -30,6 +33,13 @@ final class DockPanelController {
 
     var position: DockPosition { layout.position }
     var frame: NSRect { panel.frame }
+
+    /// The space that maximized windows leave free for the dock. The native Dock also adds 1 pt.
+    var reservedThickness: CGFloat {
+        guard !hidesAutomatically, contentSize != .zero else { return 0 }
+        let thickness = position.isVertical ? contentSize.width : contentSize.height
+        return DockGeometry.screenMargin + thickness + 1
+    }
 
     init(
         screen: NSScreen, position: DockPosition, viewModel: DockViewModel,
@@ -105,6 +115,7 @@ final class DockPanelController {
         backdrop.cornerRadius = DockGeometry.cornerRadius(for: size, position: position)
         reposition()
         panel.invalidateShadow()
+        onSizeChange?()
     }
 
     private func reposition() {

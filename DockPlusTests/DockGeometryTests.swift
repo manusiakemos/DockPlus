@@ -44,6 +44,51 @@ struct DockGeometryTests {
         #expect(right == CGRect(x: -75, y: 340, width: 70, height: 400))
     }
 
+    @Test(arguments: [
+        (.left, CGRect(x: 55, y: 0, width: 1457, height: 949)),
+        (.right, CGRect(x: 0, y: 0, width: 1457, height: 949)),
+        (.bottom, CGRect(x: 0, y: 55, width: 1512, height: 894)),
+    ] as [(DockPosition, CGRect)])
+    func maximizedWindowsLeaveRoomForTheDock(position: DockPosition, expected: CGRect) {
+        #expect(clearOfDock(visible, position) == expected)
+    }
+
+    @Test func tiledWindowsLeaveRoomForTheDock() {
+        let leftHalf = CGRect(x: 8, y: 8, width: 744, height: 933)
+        #expect(clearOfDock(leftHalf, .left) == CGRect(x: 63, y: 8, width: 689, height: 933))
+        #expect(clearOfDock(leftHalf, .right) == nil)
+        let rightHalfOnMacOS15 = CGRect(x: 764, y: 8, width: 739, height: 933)
+        #expect(clearOfDock(rightHalfOnMacOS15, .right) == CGRect(x: 764, y: 8, width: 684, height: 933))
+        let topRightQuarter = CGRect(x: 756, y: 475, width: 756, height: 474)
+        #expect(clearOfDock(topRightQuarter, .right) == CGRect(x: 756, y: 475, width: 701, height: 474))
+        #expect(clearOfDock(topRightQuarter, .bottom) == nil)
+    }
+
+    /// They are a whole number of characters wide and high.
+    @Test func terminalWindowsLeaveRoomForTheDock() {
+        let maximized = CGRect(x: 0, y: 16, width: 1505, height: 933)
+        #expect(clearOfDock(maximized, .left) == CGRect(x: 55, y: 16, width: 1450, height: 933))
+        #expect(clearOfDock(maximized, .bottom) == CGRect(x: 0, y: 71, width: 1505, height: 878))
+        #expect(clearOfDock(maximized, .right) == CGRect(x: 0, y: 16, width: 1450, height: 933))
+        let leftHalf = CGRect(x: 8, y: 24, width: 737, height: 917)
+        #expect(clearOfDock(leftHalf, .left) == CGRect(x: 63, y: 24, width: 682, height: 917))
+    }
+
+    @Test func otherWindowsStayWhereTheyAre() {
+        // Already clear of the dock, placed by hand at the edge and in a corner, narrow, and over the menu bar.
+        #expect(clearOfDock(CGRect(x: 55, y: 0, width: 1457, height: 949), .left) == nil)
+        #expect(clearOfDock(CGRect(x: 0, y: 200, width: 750, height: 480), .left) == nil)
+        #expect(clearOfDock(CGRect(x: 0, y: 349, width: 900, height: 600), .left) == nil)
+        #expect(clearOfDock(CGRect(x: 0, y: 0, width: 300, height: 949), .left) == nil)
+        #expect(clearOfDock(main, .left) == nil)
+    }
+
+    private let visible = CGRect(x: 0, y: 0, width: 1512, height: 949)
+
+    private func clearOfDock(_ window: CGRect, _ position: DockPosition) -> CGRect? {
+        DockGeometry.frameClearOfDock(window, visibleFrame: visible, position: position, reserved: 55)
+    }
+
     @Test(arguments: DockPosition.allCases) func hiddenPanelStaysOnItsOwnScreen(position: DockPosition) {
         let frame = DockGeometry.panelFrame(
             contentSize: CGSize(width: 400, height: 400), visibleFrame: main, position: position)

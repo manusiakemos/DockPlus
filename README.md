@@ -9,6 +9,8 @@ A second dock for macOS, for multi-monitor setups where only one screen gets the
 
 - **A dock per screen** - Every extra screen gets its own dock, including newly plugged-in ones. The main display keeps the native Dock
 - **Looks like the native Dock** - Same size, spacing and glass, and it follows the icon size set in System Settings
+- **Makes room** - Maximized and tiled windows stop at the dock instead of sliding under it
+- **Full screen** - The dock hides while an app is in full screen and reappears at the screen edge
 - **Fits the screen** - Icons shrink when the app list is longer than the screen, and very long lists scroll
 - **Position per screen** - Left, bottom, right or off, chosen separately for each screen
 - **Pinned apps** - Pin/unpin apps, reorder via drag-and-drop, drag `.app` files from Finder to pin
@@ -56,7 +58,8 @@ Alternatively, open `DockPlus.xcodeproj` in Xcode and run (Cmd+R).
 
 1. Launch DockPlus - it appears as a menu bar icon
 2. The dock appears on the left of every screen except the main display. With a single screen, pick a position in Preferences to show it
-3. Open **Preferences** by right-clicking the dock, from the menu bar icon, or by opening DockPlus again:
+3. Allow **Accessibility** access when macOS asks for it. macOS only reserves space for its own Dock, so DockPlus needs this access to move maximized windows. Everything else works without it
+4. Open **Preferences** by right-clicking the dock, from the menu bar icon, or by opening DockPlus again:
    - **Screens** - Choose Off, Left, Bottom or Right for each screen
    - **Match the Dock** - Turn off to choose your own icon size
    - **Auto-hide** - Toggle automatic hiding
@@ -84,7 +87,9 @@ AppDelegate
 │   │               ├── Pinned Apps
 │   │               ├── Separator
 │   │               └── Running Apps
-│   └── AutoHideController
+│   ├── AutoHideController
+│   └── WindowFitter (keeps other apps' windows clear of the docks)
+├── AccessibilityAccess
 ├── AppUpdater (Sparkle)
 ├── ScreenManager
 └── PreferencesManager
