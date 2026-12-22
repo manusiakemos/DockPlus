@@ -4,13 +4,14 @@ struct DockItemView: View {
     let item: DockItem
     let icon: NSImage
     let iconSize: Double
-    let isVertical: Bool
+    let position: DockPosition
     let action: () -> Void
 
     @State private var isHovering = false
     @State private var bounceCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var isVertical: Bool { position.isVertical }
     private var length: CGFloat { iconSize + DockGeometry.itemPadding }
     private var thickness: CGFloat { iconSize + DockGeometry.itemThicknessPadding }
 
@@ -21,7 +22,7 @@ struct DockItemView: View {
             : AnyLayout(VStackLayout(spacing: 3))
 
         stack {
-            if isVertical { indicator }
+            if position == .left { indicator }
 
             Image(nsImage: icon)
                 .resizable()
@@ -29,7 +30,7 @@ struct DockItemView: View {
                 .frame(width: iconSize, height: iconSize)
                 .scaleEffect(isHovering && !reduceMotion ? 1.08 : 1)
                 .keyframeAnimator(initialValue: 0, trigger: bounceCount) { content, lift in
-                    content.offset(x: isVertical ? lift : 0, y: isVertical ? 0 : -lift)
+                    content.offset(position.offset(awayFromEdge: lift))
                 } keyframes: { _ in
                     KeyframeTrack {
                         CubicKeyframe(8, duration: 0.18)
@@ -39,7 +40,7 @@ struct DockItemView: View {
                     }
                 }
 
-            if !isVertical { indicator }
+            if position != .left { indicator }
         }
         .frame(width: isVertical ? thickness : length, height: isVertical ? length : thickness)
         .background(isHovering ? Theme.stateHover : .clear, in: .rect(cornerRadius: Theme.radiusSM))

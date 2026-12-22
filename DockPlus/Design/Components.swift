@@ -99,18 +99,18 @@ private struct PillToggleStyle: ToggleStyle {
     }
 }
 
-/// Segmented control: the selected segment is a raised pill.
+/// Full-width segmented control: the selected segment is a raised pill.
 struct SegmentedPills<Value: Hashable>: View {
     let label: String
     let options: [(value: Value, title: String)]
     @Binding var selection: Value
 
-    @FocusState private var focused: Value?
+    @FocusState private var focusedTitle: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: Theme.spaceXS) {
-            ForEach(options, id: \.value) { option in
+            ForEach(options, id: \.title) { option in
                 let isSelected = option.value == selection
                 Button {
                     selection = option.value
@@ -118,7 +118,7 @@ struct SegmentedPills<Value: Hashable>: View {
                     Text(option.title)
                         .textStyle(Theme.body)
                         .foregroundStyle(isSelected ? Theme.onSurface : Theme.onSurfaceVariant)
-                        .padding(.horizontal, Theme.spaceMD)
+                        .frame(maxWidth: .infinity)
                         .frame(height: 28)
                         .background {
                             if isSelected {
@@ -130,9 +130,9 @@ struct SegmentedPills<Value: Hashable>: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .focused($focused, equals: option.value)
+                .focused($focusedTitle, equals: option.title)
                 .focusEffectDisabled()
-                .focusRing(focused == option.value, in: Capsule())
+                .focusRing(focusedTitle == option.title, in: Capsule())
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }

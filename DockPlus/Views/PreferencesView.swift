@@ -40,31 +40,27 @@ struct PreferencesView: View {
     private var screens: some View {
         Card(title: "Screens") {
             ForEach(screenManager.screens, id: \.displayID) { screen in
-                SettingToggle(
-                    title: screen.localizedName,
-                    detail: detail(for: screen),
-                    isOn: Binding(
-                        get: { preferencesManager.isDockEnabled(on: screen) },
-                        set: { preferencesManager.setDockEnabled($0, on: screen) }
+                VStack(alignment: .leading, spacing: Theme.spaceSM) {
+                    SettingLabel(title: screen.localizedName, detail: detail(for: screen))
+                    SegmentedPills(
+                        label: "Dock position on \(screen.localizedName)",
+                        options: positionOptions,
+                        selection: Binding(
+                            get: { preferencesManager.dockPosition(on: screen) },
+                            set: { preferencesManager.setDockPosition($0, on: screen) }
+                        )
                     )
-                )
+                }
             }
         }
     }
 
+    private var positionOptions: [(value: DockPosition?, title: String)] {
+        [(nil, "Off")] + DockPosition.allCases.map { ($0, $0.label) }
+    }
+
     private var appearance: some View {
         Card(title: "Appearance") {
-            SettingRow(title: "Position") {
-                SegmentedPills(
-                    label: "Position",
-                    options: DockPosition.allCases.map { ($0, $0.label) },
-                    selection: Binding(
-                        get: { preferencesManager.dockPosition },
-                        set: { preferencesManager.setDockPosition($0) }
-                    )
-                )
-            }
-
             SettingRow(title: "Icon size") {
                 Slider(
                     value: Binding(
@@ -124,7 +120,7 @@ struct PreferencesView: View {
 
     private func detail(for screen: NSScreen) -> String {
         let size = "\(Int(screen.frame.width)) × \(Int(screen.frame.height))"
-        return screen.displayID == CGMainDisplayID() ? "\(size), main display" : size
+        return screen.isMainDisplay ? "\(size), main display" : size
     }
 }
 

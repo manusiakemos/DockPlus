@@ -20,6 +20,7 @@
 		D0C7E5700000000000000002 /* Exceptions for "DockPlus" folder in "DockPlusTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Models/DockPosition.swift,
 				Window/DockGeometry.swift,
 			);
 			target = D0C7E5700000000000000004 /* DockPlusTests */;

@@ -25,6 +25,11 @@ extension NSScreen {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
     }
 
+    /// The display with the menu bar in System Settings > Displays.
+    var isMainDisplay: Bool {
+        displayID == CGMainDisplayID()
+    }
+
     /// Identifies the physical display across reconnects and restarts, unlike `displayID`.
     var displayUUID: String {
         guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else {

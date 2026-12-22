@@ -62,7 +62,7 @@ final class AutoHideController {
     private func isAtEdge(of panel: DockPanelController, pointer: NSPoint) -> Bool {
         DockGeometry.isAtEdge(
             pointer, screenFrame: panel.screen.frame, allScreenFrames: NSScreen.screens.map(\.frame),
-            isVertical: preferencesManager.dockPosition.isVertical)
+            position: panel.position)
     }
 
     /// The edge counts even away from the panel; otherwise the dock would hide and reveal in a loop there.
@@ -70,7 +70,7 @@ final class AutoHideController {
         isAtEdge(of: panel, pointer: pointer)
             || DockGeometry.isNear(
                 pointer, panelFrame: panel.frame, screenFrame: panel.screen.frame,
-                isVertical: preferencesManager.dockPosition.isVertical)
+                position: panel.position)
     }
 
     private func scheduleHide(_ panel: DockPanelController) {

@@ -4,10 +4,17 @@ import SwiftUI
 /// Per-display values the dock view needs to lay itself out.
 @Observable
 final class DockPanelLayout {
-    var availableLength: CGFloat
+    private(set) var position: DockPosition
+    private(set) var availableLength: CGFloat
 
-    init(availableLength: CGFloat) {
-        self.availableLength = availableLength
+    init(screen: NSScreen, position: DockPosition) {
+        self.position = position
+        availableLength = DockGeometry.availableLength(in: screen.visibleFrame, position: position)
+    }
+
+    func update(screen: NSScreen, position: DockPosition) {
+        self.position = position
+        availableLength = DockGeometry.availableLength(in: screen.visibleFrame, position: position)
     }
 }
 
@@ -19,19 +26,17 @@ final class DockPanelController {
     private let panel: DockPanel
     private let backdrop = NSVisualEffectView()
     private let layout: DockPanelLayout
-    private let preferencesManager: PreferencesManager
     private var contentSize: CGSize = .zero
 
-    private var isVertical: Bool { preferencesManager.dockPosition.isVertical }
-
+    var position: DockPosition { layout.position }
     var frame: NSRect { panel.frame }
 
-    init(screen: NSScreen, viewModel: DockViewModel, preferencesManager: PreferencesManager) {
+    init(
+        screen: NSScreen, position: DockPosition, viewModel: DockViewModel,
+        preferencesManager: PreferencesManager
+    ) {
         self.screen = screen
-        self.preferencesManager = preferencesManager
-        layout = DockPanelLayout(
-            availableLength: DockGeometry.availableLength(
-                in: screen.visibleFrame, isVertical: preferencesManager.dockPosition.isVertical))
+        layout = DockPanelLayout(screen: screen, position: position)
         panel = DockPanel(
             contentRect: NSRect(x: 0, y: 0, width: 70, height: 70),
             styleMask: .borderless,
@@ -61,9 +66,9 @@ final class DockPanelController {
         panel.contentView = backdrop
     }
 
-    func update(screen: NSScreen) {
+    func update(screen: NSScreen, position: DockPosition) {
         self.screen = screen
-        layout.availableLength = DockGeometry.availableLength(in: screen.visibleFrame, isVertical: isVertical)
+        layout.update(screen: screen, position: position)
         reposition()
     }
 
@@ -77,7 +82,7 @@ final class DockPanelController {
         let target = targetFrame
         if !panel.isVisible {
             panel.alphaValue = 0
-            panel.setFrame(DockGeometry.hiddenFrame(for: target, isVertical: isVertical), display: false)
+            panel.setFrame(DockGeometry.hiddenFrame(for: target, position: position), display: false)
         }
         panel.orderFrontRegardless()
         animate(to: target, alpha: 1, timing: .easeOut) { [weak self] in
@@ -89,7 +94,7 @@ final class DockPanelController {
     func hide() {
         guard isRevealed else { return }
         isRevealed = false
-        let target = DockGeometry.hiddenFrame(for: targetFrame, isVertical: isVertical)
+        let target = DockGeometry.hiddenFrame(for: targetFrame, position: position)
         animate(to: target, alpha: 0, timing: .easeIn) { [weak self] in
             guard let self, !self.isRevealed else { return }
             self.panel.orderOut(nil)
@@ -98,7 +103,7 @@ final class DockPanelController {
 
     private var targetFrame: NSRect {
         DockGeometry.panelFrame(
-            contentSize: contentSize, visibleFrame: screen.visibleFrame, isVertical: isVertical)
+            contentSize: contentSize, visibleFrame: screen.visibleFrame, position: position)
     }
 
     private func contentSizeDidChange(_ size: CGSize) {
