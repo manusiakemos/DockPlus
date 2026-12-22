@@ -1,51 +1,58 @@
 #!/bin/bash
+# Builds a universal DockPlus.app and packs it into dist/DockPlus_<version>_universal.dmg.
+#
+# SIGN_IDENTITY  Code signing identity. Defaults to "-" (ad-hoc). With a
+#                "Developer ID Application: ..." identity the app is ready for notarization.
 set -euo pipefail
 
-PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT="$PROJECT_DIR/DockPlus.xcodeproj"
-SCHEME="DockPlus"
-BUILD_DIR="$PROJECT_DIR/build"
-APP_NAME="DockPlus"
-DMG_NAME="$APP_NAME.dmg"
-DMG_PATH="$PROJECT_DIR/$DMG_NAME"
+cd "$(dirname "$0")"
+SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+BUILD_DIR="$PWD/build"
+DIST_DIR="$PWD/dist"
+APP="$BUILD_DIR/Build/Products/Release/DockPlus.app"
 
-echo "==> Cleaning previous build..."
-rm -rf "$BUILD_DIR"
-rm -f "$DMG_PATH"
+rm -rf "$DIST_DIR" "$APP"
+mkdir -p "$DIST_DIR"
 
-echo "==> Building $APP_NAME (Release)..."
-xcodebuild \
-    -project "$PROJECT" \
-    -scheme "$SCHEME" \
+echo "==> Building DockPlus (Release)"
+xcodebuild build -quiet \
+    -project DockPlus.xcodeproj \
+    -scheme DockPlus \
     -configuration Release \
-    -destination 'platform=macOS' \
+    -destination 'generic/platform=macOS' \
     -derivedDataPath "$BUILD_DIR" \
-    build 2>&1 | tail -5
+    CODE_SIGN_STYLE=Manual \
+    CODE_SIGN_IDENTITY=- \
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 
-APP_PATH="$BUILD_DIR/Build/Products/Release/$APP_NAME.app"
-
-if [ ! -d "$APP_PATH" ]; then
-    echo "ERROR: Build failed - $APP_NAME.app not found"
-    exit 1
+if [ "$SIGN_IDENTITY" != "-" ]; then
+    echo "==> Signing with $SIGN_IDENTITY"
+    # Xcode does not re-sign the helpers inside Sparkle.framework, and notarization
+    # requires every one of them to carry our identity. Sign from the inside out.
+    sparkle="$APP/Contents/Frameworks/Sparkle.framework"
+    sign() { codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$@"; }
+    sign "$sparkle/Versions/B/XPCServices/Installer.xpc"
+    sign --preserve-metadata=entitlements "$sparkle/Versions/B/XPCServices/Downloader.xpc"
+    sign "$sparkle/Versions/B/Autoupdate"
+    sign "$sparkle/Versions/B/Updater.app"
+    sign "$sparkle"
+    sign "$APP"
 fi
 
-echo "==> Creating DMG..."
-STAGING=$(mktemp -d)
-cp -R "$APP_PATH" "$STAGING/"
-ln -s /Applications "$STAGING/Applications"
+codesign --verify --deep --strict "$APP"
+lipo "$APP/Contents/MacOS/DockPlus" -verify_arch arm64 x86_64
 
-hdiutil create \
-    -volname "$APP_NAME" \
-    -srcfolder "$STAGING" \
-    -ov \
-    -format UDZO \
-    "$DMG_PATH" 2>&1 | tail -1
+version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
+dmg="$DIST_DIR/DockPlus_${version}_universal.dmg"
 
-rm -rf "$STAGING"
+echo "==> Creating $dmg"
+staging=$(mktemp -d)
+trap 'rm -rf "$staging"' EXIT
+ditto "$APP" "$staging/DockPlus.app"
+ln -s /Applications "$staging/Applications"
+hdiutil create -quiet -volname DockPlus -srcfolder "$staging" -ov -format UDZO "$dmg"
+if [ "$SIGN_IDENTITY" != "-" ]; then
+    codesign --timestamp --sign "$SIGN_IDENTITY" "$dmg"
+fi
 
-echo "==> Cleaning build artifacts..."
-rm -rf "$BUILD_DIR"
-
-echo ""
-echo "Done! DMG created at: $DMG_PATH"
-echo "Size: $(du -h "$DMG_PATH" | cut -f1)"
+echo "Done: $dmg ($(du -h "$dmg" | cut -f1))"

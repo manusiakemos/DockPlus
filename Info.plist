@@ -4,5 +4,13 @@
 <dict>
 	<key>LSUIElement</key>
 	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/manusiakemos/DockPlus/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>lpboHnm3S4rrPy5wcjUHb+XuOoErARBP87OCpYg92t4=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

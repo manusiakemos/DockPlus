@@ -16,7 +16,6 @@ xcuserdata/
 # Swift Package Manager
 .build/
 Packages/
-Package.resolved
 
 # macOS
 .DS_Store
@@ -29,6 +28,7 @@ Package.resolved
 *.ipa
 *.dSYM.zip
 *.dSYM
+dist/
 
 # OMC
 .omc/

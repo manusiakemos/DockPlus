@@ -18,32 +18,36 @@ A second dock for macOS that shows on every screen, for multi-monitor setups whe
 - **Context menu** - Right-click to pin/unpin, show in Finder, or quit apps
 - **Launch bounce** - Pinned icons bounce when their app launches
 - **Launch at login** - Optional auto-start via SMAppService
+- **Automatic updates** - Checks GitHub Releases at launch and daily, and installs new versions from within the app
 - **Menu bar app** - Runs as a menu bar app, doesn't appear in its own dock
 
 ## Requirements
 
 - macOS 14.0 (Sonoma) or later
-- Xcode 16+ (for building from source)
+- Xcode 26+ (for building from source)
 
 ## Install
 
 ### From DMG
 
-Download the latest `.dmg` from Releases, open it, and drag DockPlus to Applications.
+1. Download the `.dmg` from the [latest release](https://github.com/manusiakemos/DockPlus/releases/latest). It runs on Apple silicon and Intel Macs.
+2. Open it and drag DockPlus to Applications.
+3. Open DockPlus. If macOS blocks it, go to **System Settings > Privacy & Security** and click **Open Anyway**. This is needed once, because the app is not notarized yet.
+
+DockPlus 1.0 has no updater, so replace it with this version by hand once.
 
 ### Build from source
 
 ```bash
 # Clone
-git clone https://github.com/your-username/DockPlus.git
+git clone https://github.com/manusiakemos/DockPlus.git
 cd DockPlus
 
 # Build and create DMG
-chmod +x build.sh
 ./build.sh
 ```
 
-The DMG will be created at `DockPlus.dmg` in the project root.
+The DMG is written to `dist/`.
 
 Alternatively, open `DockPlus.xcodeproj` in Xcode and run (Cmd+R).
 
@@ -57,6 +61,9 @@ Alternatively, open `DockPlus.xcodeproj` in Xcode and run (Cmd+R).
    - **Icon size** - Slider from 24px to 64px
    - **Auto-hide** - Toggle automatic hiding
    - **Launch at login** - Start automatically on login
+   - **Updates** - Check for and install new versions automatically
+
+See [docs/release.md](docs/release.md) for publishing a release.
 
 ## Architecture
 
@@ -78,6 +85,7 @@ AppDelegate
 │   │               ├── Separator
 │   │               └── Running Apps
 │   └── AutoHideController
+├── AppUpdater (Sparkle)
 ├── ScreenManager
 └── PreferencesManager
 ```

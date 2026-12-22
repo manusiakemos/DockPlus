@@ -66,6 +66,7 @@ struct SettingToggle: View {
 
 private struct PillToggleStyle: ToggleStyle {
     @FocusState private var isFocused: Bool
+    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
@@ -89,6 +90,7 @@ private struct PillToggleStyle: ToggleStyle {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.5)
         .focused($isFocused)
         .focusEffectDisabled()
         .accessibilityRepresentation {
@@ -146,5 +148,31 @@ struct SegmentedPills<Value: Hashable>: View {
 extension View {
     func focusRing(_ isVisible: Bool, in shape: some InsettableShape) -> some View {
         overlay(shape.inset(by: -3).stroke(Theme.accentBlue, lineWidth: 2).opacity(isVisible ? 1 : 0))
+    }
+}
+
+struct SecondaryPillButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        SecondaryPill(configuration: configuration)
+    }
+
+    private struct SecondaryPill: View {
+        let configuration: Configuration
+        @State private var isHovering = false
+
+        var body: some View {
+            configuration.label
+                .textStyle(Theme.body)
+                .foregroundStyle(Theme.onSurface)
+                .padding(.horizontal, Theme.spaceMD)
+                .frame(height: 36)
+                .background(isHovering ? Theme.stateHover : .clear, in: .capsule)
+                .background(Theme.secondary, in: .capsule)
+                .overlay(Capsule().strokeBorder(Theme.outlineVariant))
+                .contentShape(Capsule())
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(Theme.hover, value: isHovering)
+                .onHover { isHovering = $0 }
+        }
     }
 }
