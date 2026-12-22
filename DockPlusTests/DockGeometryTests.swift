@@ -70,6 +70,9 @@ struct DockGeometryTests {
         #expect(clearOfDock(maximized, .left) == CGRect(x: 55, y: 16, width: 1450, height: 933))
         #expect(clearOfDock(maximized, .bottom) == CGRect(x: 0, y: 71, width: 1505, height: 878))
         #expect(clearOfDock(maximized, .right) == CGRect(x: 0, y: 16, width: 1450, height: 933))
+        let filled = CGRect(x: -3, y: 6, width: 1518, height: 936)
+        #expect(clearOfDock(filled, .left) == CGRect(x: 55, y: 6, width: 1457, height: 936))
+        #expect(clearOfDock(filled, .right) == CGRect(x: 0, y: 6, width: 1457, height: 936))
         let leftHalf = CGRect(x: 8, y: 24, width: 737, height: 917)
         #expect(clearOfDock(leftHalf, .left) == CGRect(x: 63, y: 24, width: 682, height: 917))
     }

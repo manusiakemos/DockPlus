@@ -48,15 +48,15 @@ nonisolated struct WindowHistory {
         /// What the dock leaves free of the screen.
         let room = clearOfDock(visibleFrame) ?? visibleFrame
 
-        if previous == nil, fit == nil {
-            // DockPlus can have moved the window before it was restarted.
+        if previous == nil, fit?.holds(frame) != true {
+            // DockPlus can have moved the window before it was restarted, or lost track of it in full screen.
             let tiled = CGRect(
                 x: frame.minX - room.minX + visibleFrame.minX, y: frame.minY - room.minY + visibleFrame.minY,
                 width: frame.width - room.width + visibleFrame.width,
                 height: frame.height - room.height + visibleFrame.height)
             if clearOfDock(tiled) == frame {
                 fit = Fit(tiled: tiled, fitted: frame)
-                normalFrame = tiled
+                normalFrame = normalFrame ?? tiled
             }
         }
         if let fit, fit.holds(frame) {
@@ -132,6 +132,6 @@ nonisolated extension CGRect {
     }
 
     fileprivate func isAsBig(as other: CGRect) -> Bool {
-        width > other.width - Self.tolerance && height > other.height - Self.tolerance
+        width > other.width - 40 && height > other.height - 40
     }
 }

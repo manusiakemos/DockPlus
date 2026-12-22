@@ -1,3 +1,3 @@
 // The app version, used for the About text, the release tag and update checks. Bump it to release.
-MARKETING_VERSION = 1.2.0
+MARKETING_VERSION = 1.2.1
 CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)

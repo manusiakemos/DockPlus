@@ -49,6 +49,17 @@ struct WindowHistoryTests {
         #expect(window.frame == CGRect(x: 100, y: 0, width: 656, height: 949))
     }
 
+    /// Some apps zoom a window to the width of its content.
+    @Test func aWindowZoomedToHalfTheWidthReturnsToItsFormerSize() {
+        let zoomed = CGRect(x: 400, y: 0, width: 740, height: 949)
+        var window = TestWindow(at: normal)
+        window.position = .bottom
+        window.change(to: zoomed)
+        #expect(window.frame == CGRect(x: 400, y: 55, width: 740, height: 894))
+        window.change(to: zoomed)
+        #expect(window.frame == normal)
+    }
+
     /// They were left there before DockPlus was restarted.
     @Test(arguments: [CGRect(x: 55, y: 0, width: 1457, height: 949), CGRect(x: 55, y: 0, width: 701, height: 949)])
     func windowsFittedBeforeARestartFollowTheDock(first: CGRect) {
@@ -78,6 +89,20 @@ struct WindowHistoryTests {
         window.enterFullScreen()
         window.change(to: last)
         #expect(window.frame == fitted)
+        window.change(to: filled)
+        #expect(window.frame == normal)
+    }
+
+    /// Chrome's window in full screen does not include its toolbar.
+    @Test func aWindowSeenTooEarlyInFullScreenStillFollowsTheDock() {
+        var window = TestWindow(at: normal)
+        window.change(to: filled)
+        window.change(to: CGRect(x: 0, y: 0, width: 1512, height: 894))
+        window.enterFullScreen()
+        window.change(to: fitted)
+        window.reserved = 100
+        window.check()
+        #expect(window.frame == CGRect(x: 100, y: 0, width: 1412, height: 949))
         window.change(to: filled)
         #expect(window.frame == normal)
     }
