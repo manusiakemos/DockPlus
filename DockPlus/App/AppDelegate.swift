@@ -53,6 +53,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }),
             !window.isVisible || window.screen != screen
         else { return }
+        // The window has no size until SwiftUI lays it out. The second pass adds the title bar inset.
+        for _ in 0..<2 {
+            window.updateConstraintsIfNeeded()
+            window.layoutIfNeeded()
+        }
         let area = screen.visibleFrame
         window.setFrameOrigin(
             NSPoint(x: area.midX - window.frame.width / 2, y: area.midY - window.frame.height / 2))
