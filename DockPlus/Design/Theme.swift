@@ -17,7 +17,6 @@ enum Theme {
     static let primaryHover = dynamic(light: 0x2F3034, dark: 0xE6EAF0)
     static let secondary = dynamic(light: 0xB7BFD9, dark: 0xB7BFD9, lightAlpha: 0.1, darkAlpha: 0.2)
     static let stateHover = dynamic(light: 0x212226, dark: 0xE6EAF0, lightAlpha: 0.04, darkAlpha: 0.06)
-    static let trackOff = dynamic(light: 0xCDD4DC, dark: 0x45474D)
     static let overlay = dynamic(light: 0xFFFFFF, dark: 0x121317, lightAlpha: 0.72, darkAlpha: 0.72)
     static let accentBlue = Color(nsColor: rgb(0x3279F9))
 

@@ -11,15 +11,13 @@ final class AppUpdater: NSObject {
 
     @ObservationIgnored var onAvailableVersionChange: (() -> Void)?
 
-    var checksAutomatically = true {
-        didSet { controller.updater.automaticallyChecksForUpdates = checksAutomatically }
-    }
-
-    var installsAutomatically = false {
-        didSet { controller.updater.automaticallyDownloadsUpdates = installsAutomatically }
-    }
+    // Copies of Sparkle's settings, which its own update window can change too.
+    private(set) var checksAutomatically = false
+    private(set) var installsAutomatically = false
+    private(set) var canCheckForUpdates = false
 
     @ObservationIgnored private var controller: SPUStandardUpdaterController!
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
     override init() {
         super.init()
@@ -28,12 +26,39 @@ final class AppUpdater: NSObject {
     }
 
     func start() {
+        let updater = controller.updater
+        observations = [
+            observe(\.automaticallyChecksForUpdates, of: updater),
+            observe(\.automaticallyDownloadsUpdates, of: updater),
+            observe(\.canCheckForUpdates, of: updater),
+        ]
         controller.startUpdater()
+        syncSettings()
+        if checksAutomatically {
+            updater.checkForUpdatesInBackground()
+        }
+    }
+
+    func setChecksAutomatically(_ enabled: Bool) {
+        controller.updater.automaticallyChecksForUpdates = enabled
+        syncSettings()
+    }
+
+    func setInstallsAutomatically(_ enabled: Bool) {
+        controller.updater.automaticallyDownloadsUpdates = enabled
+        syncSettings()
+    }
+
+    private func observe(_ keyPath: KeyPath<SPUUpdater, Bool>, of updater: SPUUpdater) -> NSKeyValueObservation {
+        updater.observe(keyPath) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.syncSettings() }
+        }
+    }
+
+    private func syncSettings() {
         checksAutomatically = controller.updater.automaticallyChecksForUpdates
         installsAutomatically = controller.updater.automaticallyDownloadsUpdates
-        if checksAutomatically {
-            controller.updater.checkForUpdatesInBackground()
-        }
+        canCheckForUpdates = controller.updater.canCheckForUpdates
     }
 
     /// Shows the update window, or brings a pending update to the front.

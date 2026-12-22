@@ -77,12 +77,13 @@ private struct PillToggleStyle: ToggleStyle {
                 configuration.label
                 Spacer(minLength: 0)
                 Capsule()
-                    .fill(configuration.isOn ? Theme.primary : Theme.trackOff)
+                    .fill(configuration.isOn ? Theme.primary : Theme.surface)
+                    .strokeBorder(configuration.isOn ? Theme.primary : Theme.onSurfaceVariant, lineWidth: 1.5)
                     .frame(width: 40, height: 24)
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                         Circle()
-                            .fill(configuration.isOn ? Theme.onPrimary : Theme.surface)
-                            .padding(3)
+                            .fill(configuration.isOn ? Theme.onPrimary : Theme.onSurfaceVariant)
+                            .padding(5)
                     }
                     .focusRing(isFocused, in: Capsule())
                     .animation(reduceMotion ? nil : Theme.move, value: configuration.isOn)
@@ -159,6 +160,7 @@ struct SecondaryPillButtonStyle: ButtonStyle {
     private struct SecondaryPill: View {
         let configuration: Configuration
         @State private var isHovering = false
+        @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             configuration.label
@@ -170,6 +172,7 @@ struct SecondaryPillButtonStyle: ButtonStyle {
                 .background(Theme.secondary, in: .capsule)
                 .overlay(Capsule().strokeBorder(Theme.outlineVariant))
                 .contentShape(Capsule())
+                .opacity(isEnabled ? 1 : 0.5)
                 .scaleEffect(configuration.isPressed ? 0.98 : 1)
                 .animation(Theme.hover, value: isHovering)
                 .onHover { isHovering = $0 }
