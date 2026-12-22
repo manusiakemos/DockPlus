@@ -47,17 +47,20 @@ nonisolated struct WindowHistory {
         self.frame = frame
         /// What the dock leaves free of the screen.
         let room = clearOfDock(visibleFrame) ?? visibleFrame
-
-        if previous == nil, fit?.holds(frame) != true {
-            // DockPlus can have moved the window before it was restarted, or lost track of it in full screen.
+        /// The fit of a window that is already next to the dock.
+        func fitNextToDock(_ frame: CGRect) -> Fit? {
             let tiled = CGRect(
                 x: frame.minX - room.minX + visibleFrame.minX, y: frame.minY - room.minY + visibleFrame.minY,
                 width: frame.width - room.width + visibleFrame.width,
                 height: frame.height - room.height + visibleFrame.height)
-            if clearOfDock(tiled) == frame {
-                fit = Fit(tiled: tiled, fitted: frame)
-                normalFrame = normalFrame ?? tiled
-            }
+            guard let target = clearOfDock(tiled), frame.isClose(to: target) else { return nil }
+            return Fit(tiled: tiled, fitted: target)
+        }
+
+        if previous == nil, fit?.holds(frame) != true, let found = fitNextToDock(frame) {
+            // DockPlus moved the window before it was restarted, or lost track of it in full screen.
+            fit = found
+            normalFrame = normalFrame ?? found.tiled
         }
         if let fit, fit.holds(frame) {
             // The dock can have a new size or edge.
@@ -88,6 +91,10 @@ nonisolated struct WindowHistory {
         if retries > 0, let lastMove {
             // An animation or the app itself put the window straight back.
             destination = lastMove.to
+        } else if fit?.holds(previous) == true, frame.size == previous?.size, let moved = frame.moved(into: room) {
+            // It was only dragged. Making it smaller each time would be a surprise.
+            fit = fitNextToDock(moved)
+            destination = moved
         } else if !isTile, !isStillAnimating, isZoomedAgain(from: previous, to: target) {
             let unzoomed = unzoomedFrame(in: room)
             fit = clearOfDock(unzoomed).map { Fit(tiled: unzoomed, fitted: $0) }
@@ -133,5 +140,14 @@ nonisolated extension CGRect {
 
     fileprivate func isAsBig(as other: CGRect) -> Bool {
         width > other.width - 40 && height > other.height - 40
+    }
+
+    /// The closest frame of this size inside `other`, or nil if it is too big.
+    fileprivate func moved(into other: CGRect) -> CGRect? {
+        guard width <= other.width, height <= other.height else { return nil }
+        return CGRect(
+            x: min(max(minX, other.minX), other.maxX - width),
+            y: min(max(minY, other.minY), other.maxY - height),
+            width: width, height: height)
     }
 }

@@ -109,8 +109,8 @@ nonisolated enum DockGeometry {
     static func frameClearOfDock(
         _ window: CGRect, visibleFrame: CGRect, position: DockPosition, reserved: CGFloat
     ) -> CGRect? {
-        // macOS centres a Terminal window that ends up slightly bigger than the screen.
-        guard reserved > 0, visibleFrame.insetBy(dx: -10, dy: -10).contains(window),
+        // macOS centres a Terminal window that ends up slightly wider than the screen.
+        guard reserved > 0, visibleFrame.insetBy(dx: -10, dy: -0.5).contains(window),
             window.width > visibleFrame.width * 0.3, window.height > visibleFrame.height * 0.3
         else { return nil }
 

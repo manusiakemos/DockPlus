@@ -155,6 +155,29 @@ struct WindowHistoryTests {
         #expect(window.frame == moved)
     }
 
+    @Test func aFittedWindowDraggedUnderTheDockKeepsItsSize() {
+        var window = TestWindow(at: normal)
+        window.change(to: filled)
+        window.change(to: fitted.offsetBy(dx: -55, dy: 0))
+        #expect(window.frame == fitted)
+        // Lower down, a part of it is off the screen, and it stays there.
+        let dragged = fitted.offsetBy(dx: -55, dy: -8)
+        window.change(to: dragged)
+        #expect(window.frame == dragged)
+    }
+
+    @Test func aFittedWindowMovedToAnotherDisplayKeepsItsSize() {
+        var window = TestWindow(at: normal)
+        window.change(to: filled)
+        window.visibleFrame = filled.offsetBy(dx: 1512, dy: 0)
+        window.position = .right
+        window.change(to: fitted.offsetBy(dx: 1512, dy: 0))
+        #expect(window.frame == CGRect(x: 1512, y: 0, width: 1457, height: 949))
+        window.reserved = 100
+        window.check()
+        #expect(window.frame == CGRect(x: 1512, y: 0, width: 1412, height: 949))
+    }
+
     @Test func aWindowPutBackByItsAnimationIsMovedAgain() {
         var window = TestWindow(at: normal)
         window.change(to: filled)
