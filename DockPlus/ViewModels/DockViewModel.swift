@@ -78,14 +78,16 @@ final class DockViewModel {
 
     /// With a display, this shows the app's window there instead of the one it used last.
     func activateApp(_ item: DockItem, openOn displayID: CGDirectDisplayID?) {
+        // The window can have been minimized a moment ago.
+        screenAppsService.refresh()
         let app = runningApp(for: item, openOn: displayID)
         if let app, let displayID, isOpen(app, on: displayID) {
             screenAppsService.raiseWindow(of: app.processIdentifier, on: displayID)
             app.activate()
-        } else {
+        } else if !NSWorkspace.shared.open(app?.bundleURL ?? item.bundleURL) {
             // As in the native Dock, opening a running app brings back its minimized window. Activating
-            // it does not.
-            NSWorkspace.shared.open(app?.bundleURL ?? item.bundleURL)
+            // it does not, but still works when the app was moved or deleted.
+            app?.activate()
         }
     }
 

@@ -15,7 +15,7 @@ A second dock for macOS, for multi-monitor setups where only one screen gets the
 - **Position per screen** - Left, bottom, right or off, chosen separately for each screen
 - **Apps per screen** - A dock can show only the apps with a window on its screen. Icons follow windows to other screens
 - **Pinned apps** - Pin/unpin apps, reorder via drag-and-drop, drag `.app` files from Finder to pin
-- **Running apps** - Shows all running apps with indicator dots. Clicking one also brings back its minimized window
+- **Running apps** - Shows all running apps with indicator dots. Clicking one whose windows are all minimized brings a window back
 - **Auto-hide** - Dock hides when mouse moves away, reappears at screen edge
 - **Resizable icons** - Or choose your own icon size (16-128px)
 - **Light and dark** - Follows the system appearance

@@ -47,7 +47,8 @@ final class ScreenAppsService {
         refresh()
     }
 
-    private func refresh() {
+    /// Does nothing while no dock needs it.
+    func refresh() {
         guard timer != nil else { return }
         // Windows that stay on top of others count too.
         let openApps = visibleWindows(upTo: .floatingWindow).mapValues { Set($0.map(\.processID)) }
