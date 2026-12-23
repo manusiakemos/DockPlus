@@ -82,21 +82,22 @@ final class DockViewModel {
             NSWorkspace.shared.open(item.bundleURL)
             return
         }
-        let instances = runningAppsService.runningApps.filter { $0.bundleIdentifier == item.id }
-        if let displayID, let app = instances.first(where: { isOpen($0, on: displayID) }) {
+        guard let app = runningApp(for: item, openOn: displayID) else { return }
+        if let displayID {
             screenAppsService.raiseWindow(of: app.processIdentifier, on: displayID)
-            app.activate()
-        } else {
-            instances.first?.activate()
         }
+        app.activate()
     }
 
-    func quitApp(_ item: DockItem) {
-        if let app = runningAppsService.runningApps.first(where: {
-            $0.bundleIdentifier == item.id
-        }) {
-            app.terminate()
-        }
+    func quitApp(_ item: DockItem, openOn displayID: CGDirectDisplayID?) {
+        runningApp(for: item, openOn: displayID)?.terminate()
+    }
+
+    /// An app can run more than once. With a display, this prefers the one that has a window on it.
+    private func runningApp(for item: DockItem, openOn displayID: CGDirectDisplayID?) -> NSRunningApplication? {
+        let instances = runningAppsService.runningApps.filter { $0.bundleIdentifier == item.id }
+        guard let displayID else { return instances.first }
+        return instances.first { isOpen($0, on: displayID) } ?? instances.first
     }
 
     func showInFinder(_ item: DockItem) {

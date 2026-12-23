@@ -150,6 +150,9 @@ final class WindowFitter {
             return nil
         }
         let dock = docks.first { $0.screen.displayID == screen.displayID }
+        // An empty dock appears shortly after the first window, which starts another check. Until then
+        // the window would be taken for one without a dock.
+        guard dock?.isEmpty != true else { return nil }
 
         let next = histories[window.id, default: WindowHistory()].nextFrame(
             from: frame, in: screen.visibleFrame

@@ -114,7 +114,7 @@ struct DockContainerView: View {
 
         if item.isRunning {
             Divider()
-            Button("Quit") { viewModel.quitApp(item) }
+            Button("Quit") { viewModel.quitApp(item, openOn: filteredDisplayID) }
         }
 
         Divider()

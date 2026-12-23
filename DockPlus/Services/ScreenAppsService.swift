@@ -49,7 +49,8 @@ final class ScreenAppsService {
 
     private func refresh() {
         guard timer != nil else { return }
-        let openApps = visibleWindows().mapValues { Set($0.map(\.processID)) }
+        // Windows that stay on top of others count too.
+        let openApps = visibleWindows(upTo: .floatingWindow).mapValues { Set($0.map(\.processID)) }
         // Every assignment redraws the docks.
         if openApps != self.openApps {
             self.openApps = openApps
@@ -58,7 +59,7 @@ final class ScreenAppsService {
 
     /// Puts the app's front window on a display in front of its windows on other displays.
     func raiseWindow(of processID: pid_t, on displayID: CGDirectDisplayID) {
-        let windows = visibleWindows()[displayID, default: []].filter { $0.processID == processID }
+        let windows = visibleWindows(upTo: .normalWindow)[displayID, default: []].filter { $0.processID == processID }
         let elements = AXUIElement.windows(of: processID)
         // Popovers are windows too, but cannot be raised.
         for window in windows {
@@ -69,11 +70,11 @@ final class ScreenAppsService {
     }
 
     /// The windows on each display, front to back.
-    private func visibleWindows() -> [CGDirectDisplayID: [AppWindow]] {
+    private func visibleWindows(upTo level: CGWindowLevelKey) -> [CGDirectDisplayID: [AppWindow]] {
         let screens = NSScreen.screens
         let frames = screens.map(\.frame)
         var windows: [CGDirectDisplayID: [AppWindow]] = [:]
-        for window in AppWindow.list(.optionOnScreenOnly) where window.alpha > 0 {
+        for window in AppWindow.list(.optionOnScreenOnly, upTo: level) where window.alpha > 0 {
             guard let index = DockGeometry.screenIndex(of: window.frame.flipped, in: frames) else { continue }
             windows[screens[index].displayID, default: []].append(window)
         }

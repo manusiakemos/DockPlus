@@ -10,12 +10,14 @@ struct AppWindow {
     let alpha: Double
     let isOnScreen: Bool
 
-    /// The windows at the normal level, front to back if `options` limits them to those on screen.
-    static func list(_ options: CGWindowListOption) -> [AppWindow] {
+    /// The windows from the normal level up to `level`, front to back if `options` limits them to those
+    /// on screen.
+    static func list(_ options: CGWindowListOption, upTo level: CGWindowLevelKey = .normalWindow) -> [AppWindow] {
+        let levels = CGWindowLevelForKey(.normalWindow)...CGWindowLevelForKey(level)
         let list = CGWindowListCopyWindowInfo([options, .excludeDesktopElements], kCGNullWindowID)
         let ownProcessID = ProcessInfo.processInfo.processIdentifier
         return (list as? [[CFString: Any]] ?? []).compactMap { info in
-            guard info[kCGWindowLayer] as? Int == 0,
+            guard let windowLevel = info[kCGWindowLayer] as? CGWindowLevel, levels.contains(windowLevel),
                 let id = info[kCGWindowNumber] as? CGWindowID,
                 let processID = info[kCGWindowOwnerPID] as? pid_t, processID != ownProcessID,
                 let bounds = info[kCGWindowBounds] as? NSDictionary,

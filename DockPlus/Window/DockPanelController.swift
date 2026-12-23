@@ -37,10 +37,11 @@ final class DockPanelController {
     var screen: NSScreen { layout.screen }
     var position: DockPosition { layout.position }
     var frame: NSRect { panel.frame }
+    var isEmpty: Bool { contentSize == .zero }
 
     /// The space that maximized windows leave free for the dock. The native Dock also adds 1 pt.
     var reservedThickness: CGFloat {
-        guard !hidesAutomatically, contentSize != .zero else { return 0 }
+        guard !hidesAutomatically, !isEmpty else { return 0 }
         let thickness = position.isVertical ? contentSize.width : contentSize.height
         return DockGeometry.screenMargin + thickness + 1
     }
@@ -86,7 +87,7 @@ final class DockPanelController {
         guard !isRevealed else { return }
         isRevealed = true
         // An empty dock appears once it has items.
-        guard contentSize != .zero else { return }
+        guard !isEmpty else { return }
         let target = targetFrame
         if !panel.isVisible {
             panel.alphaValue = 0
@@ -116,7 +117,7 @@ final class DockPanelController {
 
     private func contentSizeDidChange(_ size: CGSize) {
         contentSize = size
-        guard size != .zero else {
+        guard !isEmpty else {
             panel.orderOut(nil)
             return
         }
@@ -127,7 +128,7 @@ final class DockPanelController {
     }
 
     private func reposition() {
-        guard isRevealed, contentSize != .zero else { return }
+        guard isRevealed, !isEmpty else { return }
         panel.setFrame(targetFrame, display: true)
         if !panel.isVisible {
             // It can have become empty while it was hidden.

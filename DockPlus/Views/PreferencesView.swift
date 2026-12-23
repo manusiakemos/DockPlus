@@ -73,6 +73,7 @@ struct PreferencesView: View {
                     )
                     .disabled(preferencesManager.dockPosition(on: screen) == nil)
                     .accessibilityLabel("Only apps open on \(screen.localizedName)")
+                    .accessibilityHint("Hides pinned apps without a window there")
                 }
             }
         }
