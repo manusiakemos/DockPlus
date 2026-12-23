@@ -4,13 +4,6 @@ import ApplicationServices
 /// Keeps maximized and tiled windows clear of the docks. macOS only reserves space for the native
 /// Dock, so this moves other apps' windows itself, which needs the Accessibility permission.
 final class WindowFitter {
-    private struct Window {
-        let id: CGWindowID
-        let processID: pid_t
-        let frame: CGRect
-        let isOnScreen: Bool
-    }
-
     private let access: AccessibilityAccess
     private var docks: [DockPanelController] = []
     private var observers: [pid_t: AXObserver] = [:]
@@ -133,7 +126,7 @@ final class WindowFitter {
             return
         }
 
-        let windows = Self.allWindows()
+        let windows = AppWindow.list(.optionAll)
         let ids = Set(windows.map(\.id))
         histories = histories.filter { ids.contains($0.key) }
         let fullScreenDisplays = Set(NSScreen.screens.filter(\.showsFullScreenSpace).map(\.displayID))
@@ -141,13 +134,15 @@ final class WindowFitter {
         // An app that refuses to be observed does not let its windows be moved either.
         for window in windows where window.isOnScreen && observers[window.processID] != nil {
             guard let target = nextFrame(for: window, fullScreenDisplays: fullScreenDisplays) else { continue }
-            AXUIElement.window(of: window.processID, frame: window.frame)?.setFrame(target)
+            AXUIElement.windows(of: window.processID)
+                .first { $0.isAt(window.frame) && $0.isMovable }?
+                .setFrame(target)
             scheduleCheck()
         }
     }
 
-    private func nextFrame(for window: Window, fullScreenDisplays: Set<CGDirectDisplayID>) -> CGRect? {
-        let frame = Self.flipped(window.frame)
+    private func nextFrame(for window: AppWindow, fullScreenDisplays: Set<CGDirectDisplayID>) -> CGRect? {
+        let frame = window.frame.flipped
         let centre = CGPoint(x: frame.midX, y: frame.midY)
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(centre) }) else { return nil }
         guard !fullScreenDisplays.contains(screen.displayID) else {
@@ -155,6 +150,9 @@ final class WindowFitter {
             return nil
         }
         let dock = docks.first { $0.screen.displayID == screen.displayID }
+        // An empty dock appears shortly after the first window, which starts another check. Until then
+        // the window would be taken for one without a dock.
+        guard dock?.isEmpty != true else { return nil }
 
         let next = histories[window.id, default: WindowHistory()].nextFrame(
             from: frame, in: screen.visibleFrame
@@ -164,72 +162,6 @@ final class WindowFitter {
                 frame, visibleFrame: screen.visibleFrame, position: dock.position,
                 reserved: dock.reservedThickness)
         }
-        return next.map { Self.flipped($0) }
-    }
-
-    private static func allWindows() -> [Window] {
-        let options: CGWindowListOption = [.optionAll, .excludeDesktopElements]
-        let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[CFString: Any]] ?? []
-        let ownProcessID = ProcessInfo.processInfo.processIdentifier
-        return list.compactMap { info in
-            guard info[kCGWindowLayer] as? Int == 0,
-                let id = info[kCGWindowNumber] as? CGWindowID,
-                let processID = info[kCGWindowOwnerPID] as? pid_t, processID != ownProcessID,
-                let bounds = info[kCGWindowBounds] as? NSDictionary,
-                let frame = CGRect(dictionaryRepresentation: bounds)
-            else { return nil }
-            let isOnScreen = info[kCGWindowIsOnscreen] as? Bool ?? false
-            return Window(id: id, processID: processID, frame: frame, isOnScreen: isOnScreen)
-        }
-    }
-
-    /// Converts between AppKit's screen coordinates and those of the window server, whose origin is
-    /// the top-left corner of the main display.
-    private static func flipped(_ rect: CGRect) -> CGRect {
-        let height = NSScreen.screens.first?.frame.height ?? 0
-        return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
-    }
-}
-
-extension AXUIElement {
-    /// The standard window at `frame`, unless it is in full screen.
-    fileprivate static func window(of processID: pid_t, frame: CGRect) -> AXUIElement? {
-        let app = AXUIElementCreateApplication(processID)
-        let windows: [AXUIElement] = app.value(of: kAXWindowsAttribute) ?? []
-        return windows.first { window in
-            guard let windowFrame = window.frame else { return false }
-            return abs(windowFrame.minX - frame.minX) <= 1 && abs(windowFrame.minY - frame.minY) <= 1
-                && abs(windowFrame.width - frame.width) <= 1 && abs(windowFrame.height - frame.height) <= 1
-                && window.value(of: kAXSubroleAttribute) == kAXStandardWindowSubrole
-                && window.value(of: "AXFullScreen") != true
-        }
-    }
-
-    private var frame: CGRect? {
-        guard let position: AXValue = value(of: kAXPositionAttribute),
-            let size: AXValue = value(of: kAXSizeAttribute)
-        else { return nil }
-        var frame = CGRect.zero
-        AXValueGetValue(position, .cgPoint, &frame.origin)
-        AXValueGetValue(size, .cgSize, &frame.size)
-        return frame
-    }
-
-    /// The size goes first, so that the window does not reach onto the next display in between. It is
-    /// set again at the end, because macOS limits it to what fits on the display at the old position.
-    fileprivate func setFrame(_ frame: CGRect) {
-        var frame = frame
-        guard let size = AXValueCreate(.cgSize, &frame.size),
-            let position = AXValueCreate(.cgPoint, &frame.origin)
-        else { return }
-        AXUIElementSetAttributeValue(self, kAXSizeAttribute as CFString, size)
-        AXUIElementSetAttributeValue(self, kAXPositionAttribute as CFString, position)
-        AXUIElementSetAttributeValue(self, kAXSizeAttribute as CFString, size)
-    }
-
-    private func value<Value>(of attribute: String) -> Value? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(self, attribute as CFString, &value) == .success else { return nil }
-        return value as? Value
+        return next?.flipped
     }
 }

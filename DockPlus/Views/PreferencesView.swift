@@ -63,6 +63,17 @@ struct PreferencesView: View {
                             set: { preferencesManager.setDockPosition($0, on: screen) }
                         )
                     )
+                    SettingToggle(
+                        title: "Only apps open on this screen",
+                        detail: "Hides pinned apps without a window here",
+                        isOn: Binding(
+                            get: { preferencesManager.showsOnlyOpenApps(on: screen) },
+                            set: { preferencesManager.setShowsOnlyOpenApps($0, on: screen) }
+                        )
+                    )
+                    .disabled(preferencesManager.dockPosition(on: screen) == nil)
+                    .accessibilityLabel("Only apps open on \(screen.localizedName)")
+                    .accessibilityHint("Hides pinned apps without a window there")
                 }
             }
         }

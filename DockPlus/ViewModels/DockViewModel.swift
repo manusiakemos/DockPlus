@@ -4,6 +4,7 @@ import SwiftUI
 @Observable
 final class DockViewModel {
     let runningAppsService = RunningAppsService()
+    let screenAppsService = ScreenAppsService()
     let pinnedAppsStore = PinnedAppsStore()
 
     /// Shared by every display's dock so a pin can be dragged between them.
@@ -11,7 +12,7 @@ final class DockViewModel {
 
     @ObservationIgnored private var iconCache: [String: Image] = [:]
 
-    var dockItems: [DockItem] {
+    private var allItems: [DockItem] {
         var items: [DockItem] = []
 
         for var pinned in pinnedAppsStore.pinnedApps {
@@ -43,12 +44,16 @@ final class DockViewModel {
         return items
     }
 
-    var pinnedItems: [DockItem] {
-        dockItems.filter(\.isPinned)
+    /// Pinned apps first. With a display, only the apps that have a window on it.
+    func items(openOn displayID: CGDirectDisplayID?) -> [DockItem] {
+        guard let displayID else { return allItems }
+        let openApps = runningAppsService.runningApps.filter { isOpen($0, on: displayID) }
+        let openIDs = Set(openApps.compactMap(\.bundleIdentifier))
+        return allItems.filter { openIDs.contains($0.id) }
     }
 
-    var runningOnlyItems: [DockItem] {
-        dockItems.filter { !$0.isPinned && $0.isRunning }
+    private func isOpen(_ app: NSRunningApplication, on displayID: CGDirectDisplayID) -> Bool {
+        screenAppsService.openApps[displayID]?.contains(app.processIdentifier) == true
     }
 
     /// The 128 pt bitmap of the app icon, which the native Dock uses at every size. SwiftUI would
@@ -71,24 +76,30 @@ final class DockViewModel {
         return image
     }
 
-    func activateApp(_ item: DockItem) {
-        if item.isRunning {
-            if let app = runningAppsService.runningApps.first(where: {
-                $0.bundleIdentifier == item.id
-            }) {
-                app.activate()
-            }
-        } else {
-            NSWorkspace.shared.open(item.bundleURL)
+    /// With a display, this shows the app's window there instead of the one it used last.
+    func activateApp(_ item: DockItem, openOn displayID: CGDirectDisplayID?) {
+        // The window can have been minimized a moment ago.
+        screenAppsService.refresh()
+        let app = runningApp(for: item, openOn: displayID)
+        if let app, let displayID, isOpen(app, on: displayID) {
+            screenAppsService.raiseWindow(of: app.processIdentifier, on: displayID)
+            app.activate()
+        } else if !NSWorkspace.shared.open(app?.bundleURL ?? item.bundleURL) {
+            // As in the native Dock, opening a running app brings back its minimized window. Activating
+            // it does not, but still works when the app was moved or deleted.
+            app?.activate()
         }
     }
 
-    func quitApp(_ item: DockItem) {
-        if let app = runningAppsService.runningApps.first(where: {
-            $0.bundleIdentifier == item.id
-        }) {
-            app.terminate()
-        }
+    func quitApp(_ item: DockItem, openOn displayID: CGDirectDisplayID?) {
+        runningApp(for: item, openOn: displayID)?.terminate()
+    }
+
+    /// An app can run more than once. With a display, this prefers the one that has a window on it.
+    private func runningApp(for item: DockItem, openOn displayID: CGDirectDisplayID?) -> NSRunningApplication? {
+        let instances = runningAppsService.runningApps.filter { $0.bundleIdentifier == item.id }
+        guard let displayID else { return instances.first }
+        return instances.first { isOpen($0, on: displayID) } ?? instances.first
     }
 
     func showInFinder(_ item: DockItem) {

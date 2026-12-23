@@ -13,8 +13,9 @@ A second dock for macOS, for multi-monitor setups where only one screen gets the
 - **Full screen** - The dock hides while an app is in full screen and reappears at the screen edge
 - **Fits the screen** - Icons shrink when the app list is longer than the screen, and very long lists scroll
 - **Position per screen** - Left, bottom, right or off, chosen separately for each screen
+- **Apps per screen** - A dock can show only the apps with a window on its screen. Icons follow windows to other screens
 - **Pinned apps** - Pin/unpin apps, reorder via drag-and-drop, drag `.app` files from Finder to pin
-- **Running apps** - Shows all running apps with indicator dots
+- **Running apps** - Shows all running apps with indicator dots. Clicking one whose windows are all minimized brings a window back
 - **Auto-hide** - Dock hides when mouse moves away, reappears at screen edge
 - **Resizable icons** - Or choose your own icon size (16-128px)
 - **Light and dark** - Follows the system appearance
@@ -58,9 +59,10 @@ Alternatively, open `DockPlus.xcodeproj` in Xcode and run (Cmd+R).
 
 1. Launch DockPlus - it appears as a menu bar icon
 2. The dock appears on the left of every screen except the main display. With a single screen, pick a position in Preferences to show it
-3. Allow **Accessibility** access when macOS asks for it. macOS only reserves space for its own Dock, so DockPlus needs this access to move maximized windows. Everything else works without it
+3. Allow **Accessibility** access when macOS asks for it. macOS only reserves space for its own Dock, so DockPlus needs this access to move maximized windows, and to pick the window on the right screen when an app is open on several. Everything else works without it
 4. Open **Preferences** by right-clicking the dock, from the menu bar icon, or by opening DockPlus again:
    - **Screens** - Choose Off, Left, Bottom or Right for each screen
+   - **Only apps open on this screen** - Show the apps with a window on that screen, and nothing else. Minimized windows do not count, and the dock disappears while the screen is empty
    - **Match the Dock** - Turn off to choose your own icon size
    - **Auto-hide** - Toggle automatic hiding
    - **Launch at login** - Start automatically on login
@@ -89,6 +91,10 @@ AppDelegate
 │   │               └── Running Apps
 │   ├── AutoHideController
 │   └── WindowFitter (keeps other apps' windows clear of the docks)
+├── DockViewModel
+│   ├── RunningAppsService
+│   ├── ScreenAppsService (which apps have a window on which screen)
+│   └── PinnedAppsStore
 ├── AccessibilityAccess
 ├── AppUpdater (Sparkle)
 ├── ScreenManager
