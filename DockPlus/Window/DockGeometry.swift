@@ -137,6 +137,18 @@ nonisolated enum DockGeometry {
         return frame
     }
 
+    /// The screen that shows most of a window, as its index in `screenFrames`. Returns nil for a window
+    /// outside all of them, and for the tiny ones that apps keep for their own use.
+    static func screenIndex(of window: CGRect, in screenFrames: [CGRect]) -> Int? {
+        guard window.width >= 50, window.height >= 50 else { return nil }
+        let areas = screenFrames.map { frame in
+            let visible = frame.intersection(window)
+            return visible.width * visible.height
+        }
+        guard let largest = areas.max(), largest > 0 else { return nil }
+        return areas.firstIndex(of: largest)
+    }
+
     /// Where the panel fades out to. It moves no further than the margin, so it never
     /// slides onto a neighbouring display.
     static func hiddenFrame(for frame: CGRect, position: DockPosition) -> CGRect {

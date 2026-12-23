@@ -12,10 +12,16 @@ struct DockContainerView: View {
 
     private var isVertical: Bool { layout.position.isVertical }
 
+    /// The dock's display if it only shows the apps open there.
+    private var filteredDisplayID: CGDirectDisplayID? {
+        preferencesManager.showsOnlyOpenApps(on: layout.screen) ? layout.screen.displayID : nil
+    }
+
     var body: some View {
-        let pinnedItems = viewModel.pinnedItems
-        let runningItems = viewModel.runningOnlyItems
-        let itemCount = pinnedItems.count + runningItems.count
+        let allItems = viewModel.items(openOn: filteredDisplayID)
+        let pinnedItems = allItems.filter(\.isPinned)
+        let runningItems = allItems.filter { !$0.isPinned }
+        let itemCount = allItems.count
         let hasSeparator = !pinnedItems.isEmpty && !runningItems.isEmpty
         let iconSize = DockGeometry.fittedIconSize(
             preferred: preferencesManager.iconSize,
@@ -40,7 +46,7 @@ struct DockContainerView: View {
             }
         }
         .fixedSize()
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSizeChange($0) }
+        .onGeometryChange(for: CGSize.self) { itemCount == 0 ? .zero : $0.size } action: { onSizeChange($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .contextMenu { preferencesButton }
@@ -61,7 +67,7 @@ struct DockContainerView: View {
                     icon: viewModel.icon(for: item, scale: displayScale, colorScheme: colorScheme),
                     iconSize: iconSize, position: layout.position
                 ) {
-                    viewModel.activateApp(item)
+                    viewModel.activateApp(item, openOn: filteredDisplayID)
                 }
                 .onDrag {
                     viewModel.draggedItemID = item.id
@@ -88,7 +94,7 @@ struct DockContainerView: View {
                     icon: viewModel.icon(for: item, scale: displayScale, colorScheme: colorScheme),
                     iconSize: iconSize, position: layout.position
                 ) {
-                    viewModel.activateApp(item)
+                    viewModel.activateApp(item, openOn: filteredDisplayID)
                 }
                 .contextMenu { contextMenu(for: item) }
             }

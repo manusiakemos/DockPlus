@@ -92,6 +92,22 @@ struct DockGeometryTests {
         DockGeometry.frameClearOfDock(window, visibleFrame: visible, position: position, reserved: 55)
     }
 
+    @Test func windowBelongsToTheScreenThatShowsMostOfIt() {
+        func screenIndex(x: CGFloat, y: CGFloat = 100, width: CGFloat = 800, height: CGFloat = 600) -> Int? {
+            DockGeometry.screenIndex(
+                of: CGRect(x: x, y: y, width: width, height: height), in: [main, left])
+        }
+        #expect(screenIndex(x: 100) == 0)
+        #expect(screenIndex(x: -900) == 1)
+        // Dragged across the shared edge.
+        #expect(screenIndex(x: -300) == 0)
+        #expect(screenIndex(x: -500) == 1)
+        // Next to all screens, and helper windows of an app.
+        #expect(screenIndex(x: 5000) == nil)
+        #expect(screenIndex(x: 100, width: 1, height: 1) == nil)
+        #expect(screenIndex(x: 0, y: 949, width: 1512, height: 33) == nil)
+    }
+
     @Test(arguments: DockPosition.allCases) func hiddenPanelStaysOnItsOwnScreen(position: DockPosition) {
         let frame = DockGeometry.panelFrame(
             contentSize: CGSize(width: 400, height: 400), visibleFrame: main, position: position)

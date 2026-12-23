@@ -5,6 +5,8 @@ import ServiceManagement
 final class PreferencesManager {
     /// Chosen positions by display UUID. Displays without an entry use the default.
     private var screenPositions: [String: String]
+    /// UUIDs of the displays whose dock only shows the apps open there.
+    private var openAppsOnlyScreens: Set<String>
     private(set) var autoHideEnabled: Bool
     private(set) var launchAtLogin: Bool
     /// The user's own icon size, or nil to follow the native Dock.
@@ -22,6 +24,7 @@ final class PreferencesManager {
     init() {
         let defaults = UserDefaults.standard
         screenPositions = defaults.dictionary(forKey: "screenPositions") as? [String: String] ?? [:]
+        openAppsOnlyScreens = Set(defaults.stringArray(forKey: "openAppsOnlyScreens") ?? [])
         autoHideEnabled = defaults.bool(forKey: "autoHideEnabled")
         customIconSize = defaults.object(forKey: "customIconSize") as? Double
         nativeIconSize = nativeDock?.tilesize ?? UserDefaults.defaultTileSize
@@ -54,6 +57,19 @@ final class PreferencesManager {
         guard !screen.isMainDisplay else { return nil }
         let saved = UserDefaults.standard.string(forKey: "dockPosition")
         return saved.flatMap(DockPosition.init(rawValue:)) ?? .left
+    }
+
+    func showsOnlyOpenApps(on screen: NSScreen) -> Bool {
+        openAppsOnlyScreens.contains(screen.displayUUID)
+    }
+
+    func setShowsOnlyOpenApps(_ enabled: Bool, on screen: NSScreen) {
+        if enabled {
+            openAppsOnlyScreens.insert(screen.displayUUID)
+        } else {
+            openAppsOnlyScreens.remove(screen.displayUUID)
+        }
+        save(openAppsOnlyScreens.sorted(), forKey: "openAppsOnlyScreens")
     }
 
     func setCustomIconSize(_ size: Double?) {

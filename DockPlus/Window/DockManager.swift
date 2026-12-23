@@ -31,6 +31,11 @@ final class DockManager {
 
     /// Call after displays or preferences change.
     func refresh() {
+        viewModel.screenAppsService.update(
+            isNeeded: screenManager.screens.contains {
+                preferencesManager.dockPosition(on: $0) != nil && preferencesManager.showsOnlyOpenApps(on: $0)
+            })
+
         var remaining = panels
         panels = [:]
 

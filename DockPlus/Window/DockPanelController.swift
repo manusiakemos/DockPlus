@@ -4,15 +4,18 @@ import SwiftUI
 /// Per-display values the dock view needs to lay itself out.
 @Observable
 final class DockPanelLayout {
+    private(set) var screen: NSScreen
     private(set) var position: DockPosition
     private(set) var availableLength: CGFloat
 
     init(screen: NSScreen, position: DockPosition) {
+        self.screen = screen
         self.position = position
         availableLength = DockGeometry.availableLength(in: screen.visibleFrame, position: position)
     }
 
     func update(screen: NSScreen, position: DockPosition) {
+        self.screen = screen
         self.position = position
         availableLength = DockGeometry.availableLength(in: screen.visibleFrame, position: position)
     }
@@ -20,7 +23,6 @@ final class DockPanelLayout {
 
 /// The dock panel of a single display.
 final class DockPanelController {
-    private(set) var screen: NSScreen
     private(set) var isRevealed = true
     /// Whether the dock is only shown while the pointer is at it.
     var hidesAutomatically = false
@@ -29,8 +31,10 @@ final class DockPanelController {
     private let panel: DockPanel
     private let backdrop = makeDockBackdrop()
     private let layout: DockPanelLayout
+    /// Zero while the dock has no items.
     private var contentSize: CGSize = .zero
 
+    var screen: NSScreen { layout.screen }
     var position: DockPosition { layout.position }
     var frame: NSRect { panel.frame }
 
@@ -45,7 +49,6 @@ final class DockPanelController {
         screen: NSScreen, position: DockPosition, viewModel: DockViewModel,
         preferencesManager: PreferencesManager
     ) {
-        self.screen = screen
         layout = DockPanelLayout(screen: screen, position: position)
         panel = DockPanel(
             contentRect: NSRect(x: 0, y: 0, width: 70, height: 70),
@@ -71,7 +74,6 @@ final class DockPanelController {
     }
 
     func update(screen: NSScreen, position: DockPosition) {
-        self.screen = screen
         layout.update(screen: screen, position: position)
         reposition()
     }
@@ -83,6 +85,8 @@ final class DockPanelController {
     func reveal() {
         guard !isRevealed else { return }
         isRevealed = true
+        // An empty dock appears once it has items.
+        guard contentSize != .zero else { return }
         let target = targetFrame
         if !panel.isVisible {
             panel.alphaValue = 0
@@ -112,6 +116,10 @@ final class DockPanelController {
 
     private func contentSizeDidChange(_ size: CGSize) {
         contentSize = size
+        guard size != .zero else {
+            panel.orderOut(nil)
+            return
+        }
         backdrop.cornerRadius = DockGeometry.cornerRadius(for: size, position: position)
         reposition()
         panel.invalidateShadow()
@@ -122,6 +130,8 @@ final class DockPanelController {
         guard isRevealed, contentSize != .zero else { return }
         panel.setFrame(targetFrame, display: true)
         if !panel.isVisible {
+            // It can have become empty while it was hidden.
+            panel.alphaValue = 1
             panel.orderFrontRegardless()
         }
     }
