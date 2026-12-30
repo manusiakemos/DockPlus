@@ -137,6 +137,12 @@ nonisolated enum DockGeometry {
         return frame
     }
 
+    /// Converts a frame between AppKit's screen coordinates and those of the window server, which
+    /// measure from the bottom and from the top of the main display.
+    static func flipped(_ frame: CGRect, mainScreenHeight: CGFloat) -> CGRect {
+        CGRect(x: frame.minX, y: mainScreenHeight - frame.maxY, width: frame.width, height: frame.height)
+    }
+
     /// The screen that shows most of a window, as its index in `screenFrames`. Returns nil for a window
     /// outside all of them, and for the tiny ones that apps keep for their own use.
     static func screenIndex(of window: CGRect, in screenFrames: [CGRect]) -> Int? {
