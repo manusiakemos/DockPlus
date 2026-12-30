@@ -33,8 +33,7 @@ struct AppWindow {
 extension CGRect {
     /// Converts between AppKit's screen coordinates and those of the window server.
     var flipped: CGRect {
-        let height = NSScreen.screens.first?.frame.height ?? 0
-        return CGRect(x: minX, y: height - maxY, width: width, height: height)
+        DockGeometry.flipped(self, mainScreenHeight: NSScreen.screens.first?.frame.height ?? 0)
     }
 }
 

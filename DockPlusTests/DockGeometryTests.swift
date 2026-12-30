@@ -92,6 +92,14 @@ struct DockGeometryTests {
         DockGeometry.frameClearOfDock(window, visibleFrame: visible, position: position, reserved: 55)
     }
 
+    /// A display above the main one that is taller than it.
+    @Test func flippingKeepsTheSizeOfAWindow() {
+        let onWindowServer = CGRect(x: -408, y: -1050, width: 1920, height: 1050)
+        let inAppKit = CGRect(x: -408, y: 982, width: 1920, height: 1050)
+        #expect(DockGeometry.flipped(onWindowServer, mainScreenHeight: 982) == inAppKit)
+        #expect(DockGeometry.flipped(inAppKit, mainScreenHeight: 982) == onWindowServer)
+    }
+
     @Test func windowBelongsToTheScreenThatShowsMostOfIt() {
         func screenIndex(x: CGFloat, y: CGFloat = 100, width: CGFloat = 800, height: CGFloat = 600) -> Int? {
             DockGeometry.screenIndex(
